@@ -17,11 +17,19 @@ import java.time.LocalDate
 @Dao
 abstract class TaskDao {
 
+    /** All open (not completed) tasks, including archived ones; buckets decide what to show. */
     @Query("SELECT * FROM tasks WHERE is_completed = 0 ORDER BY due_epoch_day ASC, id ASC")
     abstract fun observeActive(): Flow<List<TaskEntity>>
 
     @Query("SELECT * FROM tasks WHERE is_completed = 0 ORDER BY due_epoch_day ASC, id ASC")
     abstract suspend fun getActive(): List<TaskEntity>
+
+    @Query("UPDATE tasks SET is_archived = :archived, archived_at = :archivedAt, updated_at = :now WHERE id = :id AND is_completed = 0")
+    abstract suspend fun setArchived(id: Long, archived: Boolean, archivedAt: Long?, now: Long): Int
+
+    /** Moves the due date without touching the month-end anchor (used to undo a skip). */
+    @Query("UPDATE tasks SET due_epoch_day = :epochDay, updated_at = :now WHERE id = :id AND is_completed = 0")
+    abstract suspend fun restoreDue(id: Long, epochDay: Long, now: Long): Int
 
     @Query(
         "SELECT * FROM tasks WHERE is_completed = 0 AND due_epoch_day BETWEEN :startEpochDay AND :endEpochDay " +
@@ -44,7 +52,7 @@ abstract class TaskDao {
     @Delete
     abstract suspend fun delete(task: TaskEntity): Int
 
-    @Query("UPDATE tasks SET due_epoch_day = :epochDay, anchor_day = :anchorDay, updated_at = :now WHERE id = :id AND is_completed = 0")
+    @Query("UPDATE tasks SET due_epoch_day = :epochDay, anchor_day = :anchorDay, is_archived = 0, archived_at = NULL, updated_at = :now WHERE id = :id AND is_completed = 0")
     abstract suspend fun reschedule(id: Long, epochDay: Long, anchorDay: Int, now: Long): Int
 
     @Query("UPDATE tasks SET is_completed = :completed, completed_at = :completedAt, due_epoch_day = :dueEpochDay, updated_at = :now WHERE id = :id")
@@ -58,6 +66,15 @@ abstract class TaskDao {
 
     @Query("SELECT * FROM completion_history WHERE task_id = :taskId ORDER BY completed_at DESC, id DESC")
     abstract suspend fun getHistoryForTask(taskId: Long): List<CompletionHistoryEntity>
+
+    @Query(
+        "SELECT h.id AS historyId, h.task_id AS taskId, h.occurrence_epoch_day AS occurrenceEpochDay, " +
+            "h.completed_at AS completedAtMillis, t.title AS title, t.icon_key AS iconKey, t.image_name AS imageName " +
+            "FROM completion_history h INNER JOIN tasks t ON t.id = h.task_id " +
+            "WHERE h.occurrence_epoch_day BETWEEN :startEpochDay AND :endEpochDay " +
+            "ORDER BY h.occurrence_epoch_day ASC, h.completed_at ASC",
+    )
+    abstract fun observeCompletedBetween(startEpochDay: Long, endEpochDay: Long): Flow<List<CompletedOccurrence>>
 
     @Query("SELECT COUNT(*) FROM completion_history")
     abstract suspend fun historyCount(): Int
@@ -111,6 +128,27 @@ abstract class TaskDao {
             previousDueEpochDay = task.dueEpochDay,
             nextDueEpochDay = next?.toEpochDay(),
         )
+    }
+
+    /**
+     * Skips the current occurrence of a recurring task (no completion is logged) and moves it to
+     * the next occurrence strictly after [today].
+     * @return the previous due epoch day (for undo), or null if not applicable.
+     */
+    @Transaction
+    open suspend fun skipOccurrence(id: Long, today: LocalDate, nowMillis: Long, expectedDueEpochDay: Long? = null): Long? {
+        val task = getById(id) ?: return null
+        if (task.isCompleted || task.isArchived || !task.recurrence.isRecurring) return null
+        if (expectedDueEpochDay != null && task.dueEpochDay != expectedDueEpochDay) return null
+        val next = RecurrenceCalculator.nextOccurrenceAfter(
+            current = task.dueDate,
+            today = today,
+            type = task.recurrence,
+            interval = task.recurrenceInterval,
+            anchorDay = task.anchorDay,
+        ) ?: return null
+        restoreDue(id, next.toEpochDay(), nowMillis)
+        return task.dueEpochDay
     }
 
     /** Atomically reverts [completeTask]. Returns false if the task was deleted meanwhile. */

@@ -24,11 +24,17 @@ installed app.
 ## Features
 - Task cards with title, note, built-in icon or your own photo (Photo Picker), due date and repeat rule
   (once, daily, weekly, monthly, yearly, every N days).
-- Tabs **Today** (incl. overdue, badged) · **This Week** · **This Month** · **Next Month** with live counts.
+- Sections **Overdue** · **Today** (incl. overdue, badged) · **This Week** · **This Month** · **Next Month** ·
+  **Later** (beyond next month) · **Archived**, each with a live count.
+- Overdue cards: complete, move to today, reschedule, skip one occurrence (repeating tasks) or archive.
+  Archived cards can be restored or deleted.
+- Completed cards stay visible in the calendar, greyed out with a ✓.
+- Full-screen editor that can't be swiped away by accident and asks before discarding input.
 - Swipe between cards; tap **Complete** or swipe a card up; haptic tick + **Undo** snackbar.
 - Recurring tasks log a completion and jump to the next date (Jan 31 → Feb 28/29 → Mar 31).
 - Calendar view to inspect any day, add tasks on it, or reschedule.
-- Widget: timeframe chip, ◀ ▶ navigation with `1 / 4` indicator, ✓ complete.
+- Widget: full-bleed photo, section chip, round ◀ ▶ buttons centred on the edges, `1 / 4` indicator,
+  round ✓ complete button. (Android widgets can't receive swipes, so navigation uses buttons.)
 - Material You colours, light/dark, edge-to-edge, phone / foldable / tablet layouts.
 
 ## Stack
@@ -50,5 +56,5 @@ app/src/main/java/com/visualtasks/deck/
   widget/   TaskCardWidget, TaskCardWidgetReceiver, WidgetActionCallbacks, WidgetRefresher
   work/     DailyRolloverWorker
 app/src/test/         RecurrenceCalculatorTest, TimeBucketFilterTest, TaskInputSanitizerTest
-app/src/androidTest/  TaskDaoTest
+app/src/androidTest/  TaskDaoTest, MigrationTest
 ```

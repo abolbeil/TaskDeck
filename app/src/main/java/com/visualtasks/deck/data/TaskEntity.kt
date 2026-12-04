@@ -33,6 +33,9 @@ data class TaskEntity(
     @ColumnInfo(name = "anchor_day") val anchorDay: Int,
     @ColumnInfo(name = "is_completed") override val isCompleted: Boolean = false,
     @ColumnInfo(name = "completed_at") val completedAtMillis: Long? = null,
+    /** Archived cards are hidden from every date section and the widget, but kept and restorable. */
+    @ColumnInfo(name = "is_archived", defaultValue = "0") override val isArchived: Boolean = false,
+    @ColumnInfo(name = "archived_at") val archivedAtMillis: Long? = null,
     @ColumnInfo(name = "created_at") val createdAtMillis: Long,
     @ColumnInfo(name = "updated_at") val updatedAtMillis: Long,
 ) : Schedulable {

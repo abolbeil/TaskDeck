@@ -192,4 +192,57 @@ class TaskDaoTest {
         dao.insert(task("B", LocalDate.of(2025, 3, 12)))
         assertEquals(setOf("a.jpg", "a_t.jpg"), dao.getReferencedImageNames().toSet())
     }
+
+    @Test
+    fun archive_andRestore() = runTest {
+        val today = LocalDate.of(2025, 3, 12)
+        val id = dao.insert(task("Old filter", today.minusDays(5)))
+        assertEquals(1, dao.setArchived(id, archived = true, archivedAt = now, now = now))
+        val archived = dao.getById(id)!!
+        assertTrue(archived.isArchived)
+        assertEquals(now, archived.archivedAtMillis)
+        dao.setArchived(id, archived = false, archivedAt = null, now = now)
+        assertFalse(dao.getById(id)!!.isArchived)
+    }
+
+    @Test
+    fun rescheduleUnarchives() = runTest {
+        val id = dao.insert(task("Rent", LocalDate.of(2025, 3, 5)))
+        dao.setArchived(id, archived = true, archivedAt = now, now = now)
+        dao.reschedule(id, LocalDate.of(2025, 3, 20).toEpochDay(), 20, now)
+        assertFalse(dao.getById(id)!!.isArchived)
+    }
+
+    @Test
+    fun skipOccurrence_advancesWithoutHistory_andCanBeUndone() = runTest {
+        val today = LocalDate.of(2025, 3, 12)
+        val due = today.minusDays(3)
+        val id = dao.insert(task("Medicine", due, RecurrenceType.WEEKLY))
+        assertEquals(due.toEpochDay(), dao.skipOccurrence(id, today, now, expectedDueEpochDay = due.toEpochDay()))
+        assertEquals(due.plusWeeks(1), dao.getById(id)!!.dueDate)
+        assertEquals(0, dao.historyCount())
+        // Stale second skip is ignored.
+        assertNull(dao.skipOccurrence(id, today, now, expectedDueEpochDay = due.toEpochDay()))
+        dao.restoreDue(id, due.toEpochDay(), now)
+        assertEquals(due, dao.getById(id)!!.dueDate)
+    }
+
+    @Test
+    fun skipOccurrence_notAllowedForOneOff() = runTest {
+        val today = LocalDate.of(2025, 3, 12)
+        val id = dao.insert(task("Once", today))
+        assertNull(dao.skipOccurrence(id, today, now))
+    }
+
+    @Test
+    fun completedOccurrences_areQueryableByDateForTheCalendar() = runTest {
+        val today = LocalDate.of(2025, 3, 12)
+        val oneOff = dao.insert(task("Water bill", today))
+        val monthly = dao.insert(task("Rent", today.minusDays(2), RecurrenceType.MONTHLY))
+        dao.completeTask(oneOff, today, now)
+        dao.completeTask(monthly, today, now)
+        val done = dao.observeCompletedBetween(today.minusDays(10).toEpochDay(), today.plusDays(10).toEpochDay()).first()
+        assertEquals(listOf("Rent", "Water bill"), done.map { it.title })
+        assertEquals(today.minusDays(2).toEpochDay(), done.first().occurrenceEpochDay)
+    }
 }

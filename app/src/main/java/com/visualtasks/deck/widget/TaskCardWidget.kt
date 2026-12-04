@@ -5,7 +5,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -16,24 +18,24 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
-import androidx.glance.action.ActionParameters
+import androidx.glance.action.Action
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
-import androidx.glance.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
-import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxHeight
 import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
@@ -44,6 +46,7 @@ import androidx.glance.semantics.contentDescription
 import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.visualtasks.deck.R
@@ -59,16 +62,22 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
 /**
- * Resizable home-screen widget showing one task card for the widget's selected timeframe.
+ * Resizable home-screen widget showing one task card for the widget's selected section.
  *
- * Data flow: Room (active tasks) + DataStore (this widget's bucket/index) are combined into a
- * bitmap-free [WidgetSelection] on [Dispatchers.Default]; only when the selection actually
- * changes is a single bounded RGB_565 thumbnail decoded on [Dispatchers.IO]. The RemoteViews
- * payload therefore contains at most one ≤ 253 KB bitmap.
+ * Layout: the task photo fills the whole widget (or an accent gradient with the task icon),
+ * a gradient scrim keeps text readable, the section chip and index sit on top, round frosted
+ * previous/next buttons are vertically centred on the left and right edges, and the round
+ * complete button sits bottom-right (top-right on short widgets).
+ *
+ * Android widgets cannot receive swipe gestures, hence explicit navigation buttons.
+ *
+ * Data flow: Room (open tasks) + DataStore (this widget's section/index) are combined into a
+ * bitmap-free [WidgetSelection] on [Dispatchers.Default]; only when the selection changes is a
+ * single bounded RGB_565 hero image (≤ 480 px, ≤ 450 KB) decoded on [Dispatchers.IO].
  */
 class TaskCardWidget : GlanceAppWidget() {
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, LARGE))
+    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, WIDE, TALL, LARGE))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val appWidgetId = GlanceAppWidgetManager(context).getAppWidgetId(id)
@@ -92,8 +101,9 @@ class TaskCardWidget : GlanceAppWidget() {
             .flowOn(Dispatchers.Default)
             .distinctUntilChanged()
             .map { selection ->
-                val thumb = selection.card?.thumbName?.let { images.loadWidgetThumbnail(it) }
-                WidgetModel(selection, thumb)
+                val card = selection.card
+                val hero = card?.let { images.loadWidgetHero(it.imageName, it.thumbName) }
+                WidgetModel(selection, hero)
             }
             .flowOn(Dispatchers.IO)
     }
@@ -101,9 +111,13 @@ class TaskCardWidget : GlanceAppWidget() {
     companion object {
         private val SMALL = DpSize(140.dp, 110.dp)
         private val WIDE = DpSize(250.dp, 110.dp)
-        private val LARGE = DpSize(250.dp, 220.dp)
+        private val TALL = DpSize(140.dp, 200.dp)
+        private val LARGE = DpSize(250.dp, 200.dp)
     }
 }
+
+private val White = ColorProvider(Color.White)
+private val WhiteSoft = ColorProvider(Color(0xD9FFFFFF))
 
 @Composable
 private fun WidgetContent(model: WidgetModel) {
@@ -111,192 +125,236 @@ private fun WidgetContent(model: WidgetModel) {
     val size = LocalSize.current
     val selection = model.selection
     val card = selection.card
-    val compact = size.width < 200.dp
-    val tall = size.height >= 200.dp
+    val short = size.height < 160.dp
+    val narrow = size.width < 200.dp
+    val openApp: Action = actionStartActivity<MainActivity>()
 
     val positionParams = actionParametersOf(
         WidgetActionKeys.ShownBucket to selection.bucket.storageKey,
         WidgetActionKeys.ShownIndex to selection.index,
     )
+    val completeAction = card?.let {
+        actionRunCallback<CompleteTaskAction>(
+            actionParametersOf(
+                WidgetActionKeys.ShownBucket to selection.bucket.storageKey,
+                WidgetActionKeys.ShownIndex to selection.index,
+                WidgetActionKeys.TaskId to it.taskId,
+                WidgetActionKeys.ShownDueEpochDay to it.dueEpochDay,
+            ),
+        )
+    }
 
-    Column(
+    Box(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(GlanceTheme.colors.widgetBackground)
-            .cornerRadius(20.dp)
-            .padding(10.dp),
+            .cornerRadius(24.dp)
+            .background(ImageProvider(R.drawable.widget_card_bg)),
     ) {
-        // Header: timeframe selector + index indicator
-        Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = GlanceModifier
-                    .background(GlanceTheme.colors.primary)
-                    .cornerRadius(12.dp)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .clickable(actionRunCallback<CycleTimeframeAction>(positionParams))
-                    .semantics { contentDescription = context.getString(R.string.action_change_timeframe) },
-            ) {
-                Text(
-                    text = context.getString(selection.bucket.widgetLabelRes()) + "  ▸",
-                    style = TextStyle(color = GlanceTheme.colors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp),
-                    maxLines = 1,
-                )
-            }
-            Spacer(GlanceModifier.defaultWeight())
-            if (selection.count > 0) {
-                Text(
-                    text = context.getString(R.string.card_index, selection.index + 1, selection.count),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.Medium),
-                )
-            }
+        // ---- Layer 1: full-bleed photo (or the accent gradient already drawn above) ----
+        if (model.hero != null) {
+            Image(
+                provider = ImageProvider(model.hero),
+                contentDescription = context.getString(R.string.cd_task_photo),
+                contentScale = ContentScale.Crop,
+                modifier = GlanceModifier.fillMaxSize().clickable(openApp),
+            )
+        } else {
+            Box(modifier = GlanceModifier.fillMaxSize().clickable(openApp)) {}
         }
 
-        Spacer(GlanceModifier.height(6.dp))
+        // ---- Layer 2: readability scrim ----
+        Box(modifier = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_scrim))) {}
 
-        if (card == null) {
+        // ---- Layer 3: content ----
+        Column(modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
+            // Top row: section chip (cycles), index pill / small complete button
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val label = context.getString(selection.bucket.widgetLabelRes())
+                val chipText = if (short && selection.count > 0) {
+                    label + "  " + context.getString(R.string.card_index, selection.index + 1, selection.count)
+                } else {
+                    label
+                }
+                Pill(
+                    text = "$chipText  ▾",
+                    background = R.drawable.widget_chip_bg,
+                    fontSize = 13.sp,
+                    bold = true,
+                    modifier = GlanceModifier
+                        .clickable(actionRunCallback<CycleTimeframeAction>(positionParams))
+                        .semantics { contentDescription = context.getString(R.string.action_change_timeframe) },
+                )
+                Spacer(GlanceModifier.defaultWeight())
+                if (short && completeAction != null) {
+                    CompleteButton(size = 32.dp, iconSize = 18.dp, action = completeAction)
+                } else if (!short && selection.count > 0) {
+                    Pill(
+                        text = context.getString(R.string.card_index, selection.index + 1, selection.count),
+                        background = R.drawable.widget_chip_bg,
+                        fontSize = 12.sp,
+                        bold = false,
+                    )
+                }
+            }
+
+            // Middle: icon (no photo) and edge-centred navigation buttons
             Box(
-                modifier = GlanceModifier.defaultWeight().fillMaxWidth().clickable(actionStartActivity<MainActivity>()),
+                modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = context.getString(R.string.widget_empty),
-                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
-                )
+                when {
+                    card == null -> Text(
+                        text = context.getString(R.string.widget_empty),
+                        style = TextStyle(color = White, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                        modifier = GlanceModifier.padding(horizontal = 8.dp),
+                    )
+                    model.hero == null -> {
+                        val halo = if (short) 40.dp else if (narrow) 64.dp else 84.dp
+                        Box(
+                            modifier = GlanceModifier.size(halo).background(ImageProvider(R.drawable.widget_icon_halo)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                provider = ImageProvider(card.icon.drawableRes),
+                                contentDescription = context.getString(R.string.cd_task_icon),
+                                modifier = GlanceModifier.size(halo * 0.62f),
+                            )
+                        }
+                    }
+                }
+                if (selection.count > 1) {
+                    Row(
+                        modifier = GlanceModifier.fillMaxWidth().fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        NavButton(
+                            icon = R.drawable.ic_widget_prev,
+                            description = context.getString(R.string.action_previous),
+                            action = actionRunCallback<PreviousCardAction>(positionParams),
+                            size = if (short) 30.dp else 38.dp,
+                        )
+                        Spacer(GlanceModifier.defaultWeight())
+                        NavButton(
+                            icon = R.drawable.ic_widget_next,
+                            description = context.getString(R.string.action_next),
+                            action = actionRunCallback<NextCardAction>(positionParams),
+                            size = if (short) 30.dp else 38.dp,
+                        )
+                    }
+                }
             }
-        } else {
-            CardBody(model, card, compact = compact, tall = tall)
-        }
 
-        if (card != null) {
-            Spacer(GlanceModifier.height(6.dp))
-            Controls(selection, card, positionParams)
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.CardBody(model: WidgetModel, card: WidgetCard, compact: Boolean, tall: Boolean) {
-    val context = LocalContext.current
-    val visualSize = when {
-        tall -> 96.dp
-        compact -> 44.dp
-        else -> 60.dp
-    }
-    val imageProvider = model.thumbnail?.let { ImageProvider(it) } ?: ImageProvider(card.icon.drawableRes)
-    val isPhoto = model.thumbnail != null
-
-    Row(
-        modifier = GlanceModifier
-            .defaultWeight()
-            .fillMaxWidth()
-            .clickable(actionStartActivity<MainActivity>()),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = GlanceModifier
-                .size(visualSize)
-                .background(GlanceTheme.colors.secondaryContainer)
-                .cornerRadius(14.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = imageProvider,
-                contentDescription = context.getString(if (isPhoto) R.string.cd_task_photo else R.string.cd_task_icon),
-                contentScale = if (isPhoto) ContentScale.Crop else ContentScale.Fit,
-                modifier = if (isPhoto) GlanceModifier.size(visualSize).cornerRadius(14.dp) else GlanceModifier.size(visualSize * 0.7f),
-            )
-        }
-        Spacer(GlanceModifier.width(8.dp))
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = card.title,
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontWeight = FontWeight.Bold, fontSize = if (compact) 14.sp else 16.sp),
-                maxLines = if (tall) 3 else 2,
-            )
-            Text(
-                text = dueLabel(context, card.daysFromToday),
-                style = TextStyle(
-                    color = if (card.daysFromToday < 0) GlanceTheme.colors.error else GlanceTheme.colors.primary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 1,
-            )
-            if (card.recurrence != RecurrenceType.NONE && !compact) {
-                Text(
-                    text = "↻ " + recurrenceLabel(context, card.recurrence, card.interval),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
-                    maxLines = 1,
-                )
+            // Bottom: badges + title (+ complete button on taller widgets)
+            if (card != null) {
+                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                    Column(modifier = GlanceModifier.defaultWeight()) {
+                        if (!short) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Pill(
+                                    text = dueLabel(context, card.daysFromToday),
+                                    background = if (card.daysFromToday < 0) R.drawable.widget_badge_overdue_bg else R.drawable.widget_badge_bg,
+                                    fontSize = 11.sp,
+                                    bold = true,
+                                )
+                                if (card.recurrence != RecurrenceType.NONE && !narrow) {
+                                    Spacer(GlanceModifier.width(6.dp))
+                                    Pill(
+                                        text = "↻ " + recurrenceLabel(context, card.recurrence, card.interval),
+                                        background = R.drawable.widget_badge_bg,
+                                        fontSize = 11.sp,
+                                        bold = false,
+                                    )
+                                }
+                            }
+                            Spacer(GlanceModifier.height(6.dp))
+                        }
+                        Text(
+                            text = card.title,
+                            style = TextStyle(
+                                color = White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = if (short) 14.sp else if (narrow) 16.sp else 20.sp,
+                            ),
+                            maxLines = if (short) 1 else 2,
+                        )
+                        if (short) {
+                            Text(
+                                text = dueLabel(context, card.daysFromToday),
+                                style = TextStyle(
+                                    color = if (card.daysFromToday < 0) ColorProvider(Color(0xFFFF8A80)) else WhiteSoft,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (!short && completeAction != null) {
+                        Spacer(GlanceModifier.width(10.dp))
+                        CompleteButton(size = if (narrow) 44.dp else 52.dp, iconSize = if (narrow) 22.dp else 26.dp, action = completeAction)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Controls(selection: WidgetSelection, card: WidgetCard, positionParams: ActionParameters) {
-    val context = LocalContext.current
-    val completeParams = actionParametersOf(
-        WidgetActionKeys.ShownBucket to selection.bucket.storageKey,
-        WidgetActionKeys.ShownIndex to selection.index,
-        WidgetActionKeys.TaskId to card.taskId,
-        WidgetActionKeys.ShownDueEpochDay to card.dueEpochDay,
-    )
-    val navEnabled = selection.count > 1
-    Row(
-        modifier = GlanceModifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ControlButton(
-            icon = R.drawable.ic_widget_prev,
-            description = context.getString(R.string.action_previous),
-            background = GlanceTheme.colors.secondaryContainer,
-            tint = if (navEnabled) GlanceTheme.colors.onSecondaryContainer else ColorProvider(Color(0x66888888)),
-            modifier = if (navEnabled) GlanceModifier.clickable(actionRunCallback<PreviousCardAction>(positionParams)) else GlanceModifier,
-        )
-        Spacer(GlanceModifier.width(12.dp))
-        ControlButton(
-            icon = R.drawable.ic_widget_check,
-            description = context.getString(R.string.action_complete),
-            background = GlanceTheme.colors.primary,
-            tint = GlanceTheme.colors.onPrimary,
-            modifier = GlanceModifier.clickable(actionRunCallback<CompleteTaskAction>(completeParams)),
-            wide = true,
-        )
-        Spacer(GlanceModifier.width(12.dp))
-        ControlButton(
-            icon = R.drawable.ic_widget_next,
-            description = context.getString(R.string.action_next),
-            background = GlanceTheme.colors.secondaryContainer,
-            tint = if (navEnabled) GlanceTheme.colors.onSecondaryContainer else ColorProvider(Color(0x66888888)),
-            modifier = if (navEnabled) GlanceModifier.clickable(actionRunCallback<NextCardAction>(positionParams)) else GlanceModifier,
-        )
-    }
-}
-
-@Composable
-private fun ControlButton(
-    icon: Int,
-    description: String,
-    background: ColorProvider,
-    tint: ColorProvider,
-    modifier: GlanceModifier,
-    wide: Boolean = false,
+private fun Pill(
+    text: String,
+    background: Int,
+    fontSize: TextUnit,
+    bold: Boolean,
+    modifier: GlanceModifier = GlanceModifier,
 ) {
     Box(
         modifier = modifier
-            .width(if (wide) 64.dp else 40.dp)
-            .height(36.dp)
-            .background(background)
-            .cornerRadius(18.dp),
+            .background(ImageProvider(background))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = text,
+            style = TextStyle(color = White, fontSize = fontSize, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun NavButton(icon: Int, description: String, action: Action, size: Dp) {
+    Box(
+        modifier = GlanceModifier
+            .size(size)
+            .background(ImageProvider(R.drawable.widget_btn_circle))
+            .clickable(action)
+            .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(icon),
             contentDescription = description,
-            colorFilter = ColorFilter.tint(tint),
-            modifier = GlanceModifier.size(20.dp),
+            colorFilter = ColorFilter.tint(White),
+            modifier = GlanceModifier.size(size * 0.5f),
+        )
+    }
+}
+
+@Composable
+private fun CompleteButton(size: Dp, iconSize: Dp, action: Action) {
+    val description = LocalContext.current.getString(R.string.action_complete)
+    Box(
+        modifier = GlanceModifier
+            .size(size)
+            .background(ImageProvider(R.drawable.widget_fab_bg))
+            .clickable(action)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(R.drawable.ic_widget_check),
+            contentDescription = description,
+            colorFilter = ColorFilter.tint(White),
+            modifier = GlanceModifier.size(iconSize),
         )
     }
 }

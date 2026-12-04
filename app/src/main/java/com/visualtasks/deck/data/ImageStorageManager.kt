@@ -100,14 +100,18 @@ class ImageStorageManager(context: Context) {
     }
 
     /**
-     * Loads a widget thumbnail as RGB_565, hard-capped at [MAX_WIDGET_BITMAP_BYTES]. Never cached:
-     * the bitmap is parcelled into RemoteViews and then released.
+     * Full-bleed widget background: decoded from the card image (fallback: thumbnail) at most
+     * [MAX_WIDGET_HERO_PX] on the long side as RGB_565, hard-capped at [MAX_WIDGET_HERO_BYTES]
+     * (≈ 450 KB). Exactly one such bitmap is placed in the RemoteViews; Android's RemoteViews
+     * bitmap cache shares it across the widget's size variants, keeping the payload far below the
+     * 1 MB binder limit.
      */
-    suspend fun loadWidgetThumbnail(name: String): Bitmap? = withContext(Dispatchers.IO) {
-        val file = fileFor(name) ?: return@withContext null
-        var bmp = decodeFileBounded(file, MAX_THUMB_PX, Bitmap.Config.RGB_565) ?: return@withContext null
-        if (bmp.allocationByteCount > MAX_WIDGET_BITMAP_BYTES) {
-            val smaller = scaleToFit(bmp, MAX_THUMB_PX / 2)
+    suspend fun loadWidgetHero(imageName: String?, thumbName: String?): Bitmap? = withContext(Dispatchers.IO) {
+        val file = listOfNotNull(imageName, thumbName).firstNotNullOfOrNull { name -> fileFor(name)?.takeIf { it.exists() } }
+            ?: return@withContext null
+        var bmp = decodeFileBounded(file, MAX_WIDGET_HERO_PX, Bitmap.Config.RGB_565) ?: return@withContext null
+        while (bmp.allocationByteCount > MAX_WIDGET_HERO_BYTES && maxOf(bmp.width, bmp.height) > 64) {
+            val smaller = scaleToFit(bmp, (maxOf(bmp.width, bmp.height) * 3) / 4)
             if (smaller !== bmp) bmp.recycle()
             bmp = smaller
         }
@@ -254,7 +258,8 @@ class ImageStorageManager(context: Context) {
         const val MAX_CARD_PX = 800
         const val MAX_THUMB_PX = 360
         const val PREVIEW_PX = 600
-        const val MAX_WIDGET_BITMAP_BYTES = 360 * 360 * 2
+        const val MAX_WIDGET_HERO_PX = 480
+        const val MAX_WIDGET_HERO_BYTES = 480 * 480 * 2
         private const val CARD_JPEG_QUALITY = 85
         private const val THUMB_JPEG_QUALITY = 78
         private const val ORPHAN_GRACE_MS = 10 * 60 * 1000L

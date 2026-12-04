@@ -1,6 +1,14 @@
 package com.visualtasks.deck.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,14 +45,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -85,7 +91,13 @@ private const val MILLIS_PER_DAY = 86_400_000L
 internal fun LocalDate.toPickerMillis(): Long = toEpochDay() * MILLIS_PER_DAY
 internal fun Long.pickerMillisToLocalDate(): LocalDate = LocalDate.ofEpochDay(Math.floorDiv(this, MILLIS_PER_DAY))
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Full-screen task editor.
+ *
+ * It is a non-dismissable full-screen dialog (no swipe-to-dismiss, no tap-outside, back gesture
+ * intercepted): closing with unsaved input always asks "Discard?" first, so an accidental swipe
+ * or back gesture can never wipe what the user typed.
+ */
 @Composable
 fun AddEditTaskSheet(
     request: EditorRequest,
@@ -94,27 +106,33 @@ fun AddEditTaskSheet(
     onSave: (TaskDraft) -> Unit,
     onDelete: (Long) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        val taskId = request.taskId
-        if (taskId == null) {
-            TaskForm(request = request, existing = null, onSave = onSave, onDelete = onDelete, onCancel = onDismiss)
-        } else {
-            val loaded by produceState<LoadState>(LoadState.Loading, taskId) {
-                value = loadTask(taskId)?.let { LoadState.Loaded(it) } ?: LoadState.Missing
-            }
-            when (val l = loaded) {
-                LoadState.Loading -> Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(200.dp),
-                    contentAlignment = Alignment.Center,
-                ) { CircularProgressIndicator() }
-                LoadState.Missing -> {
-                    // Task vanished (e.g. deleted elsewhere): just close.
-                    androidx.compose.runtime.LaunchedEffect(Unit) { onDismiss() }
+    Dialog(
+        onDismissRequest = { /* Only explicit Close / Save / Discard close the editor. */ },
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            val taskId = request.taskId
+            if (taskId == null) {
+                TaskForm(request = request, existing = null, onSave = onSave, onDelete = onDelete, onCancel = onDismiss)
+            } else {
+                val loaded by produceState<LoadState>(LoadState.Loading, taskId) {
+                    value = loadTask(taskId)?.let { LoadState.Loaded(it) } ?: LoadState.Missing
                 }
-                is LoadState.Loaded -> TaskForm(request = request, existing = l.task, onSave = onSave, onDelete = onDelete, onCancel = onDismiss)
+                when (val l = loaded) {
+                    LoadState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    LoadState.Missing -> {
+                        // Task vanished (e.g. deleted elsewhere): just close.
+                        androidx.compose.runtime.LaunchedEffect(Unit) { onDismiss() }
+                    }
+                    is LoadState.Loaded -> TaskForm(request = request, existing = l.task, onSave = onSave, onDelete = onDelete, onCancel = onDismiss)
+                }
             }
         }
     }
@@ -150,6 +168,26 @@ private fun TaskForm(
     var interval by rememberSaveable(saveKey) { mutableIntStateOf(existing?.recurrenceInterval ?: 2) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
+    var showDiscardConfirm by rememberSaveable { mutableStateOf(false) }
+
+    val initialRecurrenceKey = (existing?.recurrence ?: RecurrenceType.NONE).storageKey
+    val isDirty = title != (existing?.title ?: "") ||
+        note != (existing?.note ?: "") ||
+        iconKey != IconPreset.fromKey(existing?.iconKey).key ||
+        pendingUri != null ||
+        removeImage ||
+        dueEpochDay != (existing?.dueEpochDay ?: request.initialDate.toEpochDay()) ||
+        recurrenceKey != initialRecurrenceKey ||
+        (recurrenceKey == RecurrenceType.CUSTOM_DAYS.storageKey && interval != (existing?.recurrenceInterval ?: 2))
+    val requestClose: () -> Unit = {
+        if (isDirty) {
+            showDiscardConfirm = true
+        } else {
+            onCancel()
+        }
+    }
+    // Back gesture / back button: never silently discard input.
+    BackHandler(enabled = true) { requestClose() }
 
     val recurrence = RecurrenceType.fromStorageKey(recurrenceKey)
     val dueDate = LocalDate.ofEpochDay(dueEpochDay)
@@ -164,19 +202,45 @@ private fun TaskForm(
         }
     }
 
+    val draft = {
+        TaskDraft(
+            id = existing?.id ?: 0,
+            title = title,
+            note = note,
+            iconKey = iconKey,
+            newImageUri = pendingUri,
+            removeImage = removeImage,
+            dueDate = dueDate,
+            recurrence = recurrence,
+            recurrenceInterval = interval,
+        )
+    }
+
+    Column(Modifier.fillMaxSize()) {
+    TopAppBar(
+        title = { Text(stringResource(if (existing == null) R.string.sheet_new_task else R.string.sheet_edit_task)) },
+        navigationIcon = {
+            IconButton(onClick = requestClose) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
+            }
+        },
+        actions = {
+            TextButton(enabled = titleValid, onClick = { onSave(draft()) }) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .weight(1f)
             .verticalScroll(rememberScrollState())
             .imePadding()
+            .navigationBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 24.dp),
+            .padding(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(if (existing == null) R.string.sheet_new_task else R.string.sheet_edit_task),
-            style = MaterialTheme.typography.headlineSmall,
-        )
 
         OutlinedTextField(
             value = title,
@@ -293,26 +357,27 @@ private fun TaskForm(
                 }
             }
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
-            Button(
-                enabled = titleValid,
-                onClick = {
-                    onSave(
-                        TaskDraft(
-                            id = existing?.id ?: 0,
-                            title = title,
-                            note = note,
-                            iconKey = iconKey,
-                            newImageUri = pendingUri,
-                            removeImage = removeImage,
-                            dueDate = dueDate,
-                            recurrence = recurrence,
-                            recurrenceInterval = interval,
-                        ),
-                    )
-                },
-            ) { Text(stringResource(R.string.action_save)) }
+            TextButton(onClick = requestClose) { Text(stringResource(R.string.action_cancel)) }
+            Button(enabled = titleValid, onClick = { onSave(draft()) }) { Text(stringResource(R.string.action_save)) }
         }
+    }
+    }
+
+    if (showDiscardConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDiscardConfirm = false },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardConfirm = false
+                    onCancel()
+                }) { Text(stringResource(R.string.action_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardConfirm = false }) { Text(stringResource(R.string.action_keep_editing)) }
+            },
+        )
     }
 
     if (showDatePicker) {

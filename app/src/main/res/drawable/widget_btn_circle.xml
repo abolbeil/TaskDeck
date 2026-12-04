@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Frosted round navigation button used on top of photos and tinted cards. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#59000000" />
+    <stroke android:width="1dp" android:color="#40FFFFFF" />
+</shape>

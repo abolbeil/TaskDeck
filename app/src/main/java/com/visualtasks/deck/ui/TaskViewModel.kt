@@ -5,13 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.visualtasks.deck.R
 import com.visualtasks.deck.data.AppGraph
+import com.visualtasks.deck.data.CompletedOccurrence
 import com.visualtasks.deck.data.CompletionResult
 import com.visualtasks.deck.data.SaveResult
 import com.visualtasks.deck.data.TaskDraft
 import com.visualtasks.deck.data.TaskEntity
+import com.visualtasks.deck.domain.IconPreset
 import com.visualtasks.deck.domain.TimeBucket
 import com.visualtasks.deck.domain.TimeBucketFilter
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -64,9 +68,14 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DeckUiState.loading(today.value))
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val completedInGrid: Flow<List<CompletedOccurrence>> = calendarMonth.flatMapLatest { month ->
+        repository.completedBetween(gridStart(month), gridEnd(month))
+    }
+
     val calendarState: StateFlow<CalendarUiState> =
-        combine(repository.activeTasks, today, calendarMonth, calendarSelectedDate) { tasks, day, month, selected ->
-            buildCalendarState(tasks, day, month, selected)
+        combine(repository.activeTasks, today, calendarMonth, calendarSelectedDate, completedInGrid) { tasks, day, month, selected, done ->
+            buildCalendarState(tasks, day, month, selected, done)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(
@@ -160,8 +169,47 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun reschedule(taskId: Long, date: LocalDate) {
-        viewModelScope.launch { repository.reschedule(taskId, date) }
+    /** Reschedules (and un-archives) a card; offers undo for deck actions. */
+    fun reschedule(taskId: Long, date: LocalDate, previousDue: LocalDate? = null) {
+        viewModelScope.launch {
+            if (repository.reschedule(taskId, date) && previousDue != null && previousDue != date) {
+                eventChannel.send(UiEvent.Rescheduled(taskId, previousDue, date))
+            }
+        }
+    }
+
+    fun moveToToday(card: TaskCardModel) = reschedule(card.id, today.value, card.dueDate)
+
+    fun undoReschedule(event: UiEvent.Rescheduled) {
+        viewModelScope.launch { repository.restoreDue(event.taskId, event.previousDue) }
+    }
+
+    fun archive(card: TaskCardModel) {
+        viewModelScope.launch {
+            if (repository.setArchived(card.id, archived = true)) eventChannel.send(UiEvent.Archived(card.id, card.title))
+        }
+    }
+
+    fun restore(card: TaskCardModel) {
+        viewModelScope.launch {
+            if (repository.setArchived(card.id, archived = false)) eventChannel.send(UiEvent.Restored(card.id, card.title))
+        }
+    }
+
+    fun setArchived(taskId: Long, archived: Boolean) {
+        viewModelScope.launch { repository.setArchived(taskId, archived) }
+    }
+
+    fun skip(card: TaskCardModel) {
+        viewModelScope.launch {
+            val previous = repository.skipOccurrence(card.id, expectedDueEpochDay = card.dueEpochDay) ?: return@launch
+            val next = repository.getTask(card.id)?.dueDate ?: return@launch
+            eventChannel.send(UiEvent.Skipped(card.id, previous, next))
+        }
+    }
+
+    fun undoSkip(event: UiEvent.Skipped) {
+        viewModelScope.launch { repository.restoreDue(event.taskId, event.previousDue) }
     }
 
     fun selectCalendarDate(date: LocalDate) {
@@ -195,14 +243,16 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         day: LocalDate,
         month: YearMonth,
         selected: LocalDate,
+        done: List<CompletedOccurrence>,
     ): CalendarUiState {
         // Grid covers up to 6 weeks around the month; count every active task in that span.
-        val gridStart = month.atDay(1).minusDays(7).toEpochDay()
-        val gridEnd = month.atEndOfMonth().plusDays(14).toEpochDay()
+        val gridStart = gridStart(month).toEpochDay()
+        val gridEnd = gridEnd(month).toEpochDay()
         val counts = HashMap<Long, Int>()
         val selectedEpoch = selected.toEpochDay()
         val onSelected = ArrayList<TaskCardModel>()
         for (task in tasks) {
+            if (task.isArchived) continue
             val e = task.dueEpochDay
             if (e in gridStart..gridEnd) counts[e] = (counts[e] ?: 0) + 1
             if (e == selectedEpoch) onSelected += TaskCardModel.from(task, day)
@@ -214,6 +264,13 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             firstDayOfWeek = weekFields.firstDayOfWeek,
             taskCountByEpochDay = counts,
             tasksOnSelectedDate = onSelected,
+            completedCountByEpochDay = done.groupingBy { it.occurrenceEpochDay }.eachCount(),
+            completedOnSelectedDate = done.filter { it.occurrenceEpochDay == selectedEpoch }.map {
+                CompletedEntryModel(it.historyId, it.taskId, it.title, IconPreset.fromKey(it.iconKey), it.imageName)
+            },
         )
     }
+
+    private fun gridStart(month: YearMonth): LocalDate = month.atDay(1).minusDays(7)
+    private fun gridEnd(month: YearMonth): LocalDate = month.atEndOfMonth().plusDays(14)
 }

@@ -47,6 +47,9 @@ class TaskRepository(
 ) {
     val activeTasks: Flow<List<TaskEntity>> = dao.observeActive().flowOn(Dispatchers.IO)
 
+    fun completedBetween(start: LocalDate, end: LocalDate): Flow<List<CompletedOccurrence>> =
+        dao.observeCompletedBetween(start.toEpochDay(), end.toEpochDay()).flowOn(Dispatchers.IO)
+
     /** "Today" resolved against the device's current zone at call time. */
     fun today(): LocalDate = LocalDate.now(clock.withZone(java.time.ZoneId.systemDefault()))
 
@@ -139,6 +142,24 @@ class TaskRepository(
     suspend fun reschedule(id: Long, date: LocalDate): Boolean = withContext(Dispatchers.IO) {
         if (id <= 0) return@withContext false
         (dao.reschedule(id, date.toEpochDay(), date.dayOfMonth, clock.millis()) > 0).also { if (it) onDataChanged() }
+    }
+
+    suspend fun setArchived(id: Long, archived: Boolean): Boolean = withContext(Dispatchers.IO) {
+        if (id <= 0) return@withContext false
+        val now = clock.millis()
+        (dao.setArchived(id, archived, if (archived) now else null, now) > 0).also { if (it) onDataChanged() }
+    }
+
+    /** @return previous due date (for undo) or null if the task could not be skipped. */
+    suspend fun skipOccurrence(id: Long, expectedDueEpochDay: Long? = null): LocalDate? = withContext(Dispatchers.IO) {
+        if (id <= 0) return@withContext null
+        dao.skipOccurrence(id, today(), clock.millis(), expectedDueEpochDay)
+            ?.let { LocalDate.ofEpochDay(it) }
+            ?.also { onDataChanged() }
+    }
+
+    suspend fun restoreDue(id: Long, date: LocalDate): Boolean = withContext(Dispatchers.IO) {
+        (dao.restoreDue(id, date.toEpochDay(), clock.millis()) > 0).also { if (it) onDataChanged() }
     }
 
     suspend fun pruneOrphanImages(): Int = withContext(Dispatchers.IO) {

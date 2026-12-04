@@ -6,18 +6,31 @@ import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 
-/** The four timeframe buckets shown as tabs in-app and cycled on the widget. */
+/**
+ * Deck sections, in tab order. The widget cycles through every section except [ARCHIVED].
+ */
 enum class TimeBucket(val storageKey: String) {
+    OVERDUE("overdue"),
     TODAY("today"),
     THIS_WEEK("week"),
     THIS_MONTH("month"),
-    NEXT_MONTH("next_month");
+    NEXT_MONTH("next_month"),
+    LATER("later"),
+    ARCHIVED("archived");
 
-    fun next(): TimeBucket = entries[(ordinal + 1) % entries.size]
+    /** Next section in the widget's timeframe cycle (archived cards are never shown on the widget). */
+    fun nextForWidget(): TimeBucket = WIDGET_CYCLE[(WIDGET_CYCLE.indexOf(this) + 1).mod(WIDGET_CYCLE.size)]
 
     companion object {
+        /** Widget cycle starts at Today and ends with Overdue. */
+        val WIDGET_CYCLE: List<TimeBucket> = listOf(TODAY, THIS_WEEK, THIS_MONTH, NEXT_MONTH, LATER, OVERDUE)
+
         fun fromStorageKey(key: String?): TimeBucket =
             entries.firstOrNull { it.storageKey == key } ?: TODAY
+
+        /** Widget-safe variant: never returns [ARCHIVED]. */
+        fun fromWidgetKey(key: String?): TimeBucket =
+            fromStorageKey(key).takeIf { it != ARCHIVED } ?: TODAY
     }
 }
 
@@ -28,15 +41,20 @@ enum class TimeBucket(val storageKey: String) {
 interface Schedulable {
     val dueDate: LocalDate
     val isCompleted: Boolean
+    val isArchived: Boolean get() = false
 }
 
 /**
- * Pure, side-effect free bucket classification relative to a given "today".
+ * Pure, side-effect free classification relative to a given "today". Completed tasks never match;
+ * archived tasks only match [TimeBucket.ARCHIVED].
  *
- * - TODAY: due today + incomplete overdue (due < today).
+ * - OVERDUE: due < today.
+ * - TODAY: due today + overdue (due < today), overdue items are badged in the UI.
  * - THIS_WEEK: today <= due <= last day of the current locale week (no overdue).
- * - THIS_MONTH: YearMonth(due) == YearMonth(today) (overdue from earlier this month included).
+ * - THIS_MONTH: YearMonth(due) == YearMonth(today).
  * - NEXT_MONTH: YearMonth(due) == YearMonth(today) + 1.
+ * - LATER: due after the end of next month (everything not covered by the date tabs).
+ * - ARCHIVED: archived, regardless of date.
  */
 object TimeBucketFilter {
 
@@ -46,20 +64,26 @@ object TimeBucketFilter {
     }
 
     fun isOverdue(task: Schedulable, today: LocalDate): Boolean =
-        !task.isCompleted && task.dueDate.isBefore(today)
+        !task.isCompleted && !task.isArchived && task.dueDate.isBefore(today)
 
     fun matches(task: Schedulable, bucket: TimeBucket, today: LocalDate, weekFields: WeekFields): Boolean {
         if (task.isCompleted) return false
+        if (bucket == TimeBucket.ARCHIVED) return task.isArchived
+        if (task.isArchived) return false
         val due = task.dueDate
+        val thisMonth = YearMonth.from(today)
         return when (bucket) {
+            TimeBucket.OVERDUE -> due.isBefore(today)
             TimeBucket.TODAY -> !due.isAfter(today)
             TimeBucket.THIS_WEEK -> !due.isBefore(today) && !due.isAfter(endOfWeek(today, weekFields))
-            TimeBucket.THIS_MONTH -> YearMonth.from(due) == YearMonth.from(today)
-            TimeBucket.NEXT_MONTH -> YearMonth.from(due) == YearMonth.from(today).plusMonths(1)
+            TimeBucket.THIS_MONTH -> YearMonth.from(due) == thisMonth
+            TimeBucket.NEXT_MONTH -> YearMonth.from(due) == thisMonth.plusMonths(1)
+            TimeBucket.LATER -> YearMonth.from(due).isAfter(thisMonth.plusMonths(1))
+            TimeBucket.ARCHIVED -> false
         }
     }
 
-    /** Stable ordering: overdue first (oldest first), then by due date, then by [idOf]. */
+    /** Stable ordering by due date, then by [idOf]. */
     fun <T : Schedulable> filter(
         tasks: List<T>,
         bucket: TimeBucket,

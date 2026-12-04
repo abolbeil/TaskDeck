@@ -24,8 +24,8 @@ android {
         applicationId = "com.visualtasks.deck"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -83,6 +83,11 @@ android {
                 "kotlin-tooling-metadata.json",
             )
         }
+    }
+
+    sourceSets {
+        // Exported Room schemas power the migration test (MigrationTestHelper).
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 
     testOptions {

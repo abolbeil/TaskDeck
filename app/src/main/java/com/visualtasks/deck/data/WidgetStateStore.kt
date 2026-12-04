@@ -73,7 +73,7 @@ class WidgetStateStore(context: Context) {
     private fun readState(prefs: Preferences, appWidgetId: Int): WidgetState {
         if (!isValidId(appWidgetId)) return WidgetState()
         return WidgetState(
-            bucket = TimeBucket.fromStorageKey(prefs[bucketKey(appWidgetId)]),
+            bucket = TimeBucket.fromWidgetKey(prefs[bucketKey(appWidgetId)]),
             index = (prefs[indexKey(appWidgetId)] ?: 0).coerceAtLeast(0),
         )
     }
