@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskDeck</string>
+    <string name="widget_name">TaskDeck card</string>
+    <string name="widget_description">Swipe through today\'s, this week\'s and this month\'s task cards and tick them off from your home screen.</string>
+
+    <string name="bucket_today">Today</string>
+    <string name="bucket_week">This Week</string>
+    <string name="bucket_month">This Month</string>
+    <string name="bucket_next_month">Next Month</string>
+    <string name="bucket_today_short">Today</string>
+    <string name="bucket_week_short">Week</string>
+    <string name="bucket_month_short">Month</string>
+    <string name="bucket_next_month_short">Next Month</string>
+
+    <string name="recurrence_none">Once</string>
+    <string name="recurrence_daily">Daily</string>
+    <string name="recurrence_weekly">Weekly</string>
+    <string name="recurrence_monthly">Monthly</string>
+    <string name="recurrence_yearly">Yearly</string>
+    <string name="recurrence_custom">Every N days</string>
+    <plurals name="recurrence_custom_tag">
+        <item quantity="one">Every %1$d day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+
+    <string name="preset_gas">Gas cylinder</string>
+    <string name="preset_water_filter">Water filter</string>
+    <string name="preset_electricity">Electricity bill</string>
+    <string name="preset_water_bill">Water bill</string>
+    <string name="preset_rent">Rent</string>
+    <string name="preset_groceries">Groceries</string>
+    <string name="preset_vehicle">Vehicle service</string>
+    <string name="preset_medicine">Medicine</string>
+    <string name="preset_generic">General</string>
+
+    <string name="due_today">Due today</string>
+    <string name="due_tomorrow">Due tomorrow</string>
+    <plurals name="due_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <string name="overdue_days">Overdue · %1$dd</string>
+    <string name="overdue">Overdue</string>
+
+    <string name="action_complete">Complete</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_add_task">Add task</string>
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_ok">OK</string>
+    <string name="action_reschedule">Reschedule</string>
+    <string name="action_pick_photo">Choose photo</string>
+    <string name="action_remove_photo">Remove photo</string>
+    <string name="action_previous">Previous card</string>
+    <string name="action_next">Next card</string>
+    <string name="action_previous_month">Previous month</string>
+    <string name="action_next_month">Next month</string>
+    <string name="action_change_timeframe">Change timeframe</string>
+
+    <string name="nav_deck">Deck</string>
+    <string name="nav_calendar">Calendar</string>
+
+    <string name="completed_snackbar">Completed “%1$s”</string>
+    <string name="completed_recurring_snackbar">Completed “%1$s” · next on %2$s</string>
+    <string name="task_saved">Task saved</string>
+    <string name="task_deleted">Task deleted</string>
+    <string name="image_import_failed">Couldn\'t import that image</string>
+    <string name="task_save_failed">Couldn\'t save the task</string>
+
+    <string name="empty_title">All clear</string>
+    <string name="empty_body">No tasks left in %1$s.</string>
+    <string name="swipe_up_hint">Swipe up or tap Complete</string>
+    <string name="card_index">%1$d / %2$d</string>
+
+    <string name="sheet_new_task">New task</string>
+    <string name="sheet_edit_task">Edit task</string>
+    <string name="field_title">Title</string>
+    <string name="field_note">Note (optional)</string>
+    <string name="field_visual">Card visual</string>
+    <string name="field_due_date">Due date</string>
+    <string name="field_repeat">Repeat</string>
+    <string name="field_interval_days">Every how many days?</string>
+    <string name="title_required">A title is required</string>
+    <string name="delete_confirm_title">Delete this task?</string>
+    <string name="delete_confirm_body">The task, its photo and its completion history will be removed from this device.</string>
+
+    <string name="calendar_tasks_on">Tasks on %1$s</string>
+    <string name="calendar_no_tasks">Nothing scheduled for this day.</string>
+    <string name="calendar_add_on_day">Add on this day</string>
+
+    <string name="widget_empty">Nothing left here 🎉</string>
+    <string name="cd_task_photo">Task photo</string>
+    <string name="cd_task_icon">Task icon</string>
+</resources>

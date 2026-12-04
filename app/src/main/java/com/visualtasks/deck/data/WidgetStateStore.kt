@@ -1,0 +1,88 @@
+package com.visualtasks.deck.data
+
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.visualtasks.deck.domain.TimeBucket
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.taskDeckPrefs: DataStore<Preferences> by preferencesDataStore(name = "taskdeck_prefs")
+
+/**
+ * Per-widget (timeframe + card index) and app-level preferences, stored with Jetpack DataStore.
+ * Every read clamps/validates values so a corrupted file can never produce an invalid state.
+ */
+class WidgetStateStore(context: Context) {
+
+    private val dataStore = context.applicationContext.taskDeckPrefs
+
+    data class WidgetState(val bucket: TimeBucket = TimeBucket.TODAY, val index: Int = 0)
+
+    fun observe(appWidgetId: Int): Flow<WidgetState> =
+        dataStore.data.map { readState(it, appWidgetId) }.distinctUntilChanged()
+
+    suspend fun get(appWidgetId: Int): WidgetState = observe(appWidgetId).first()
+
+    /** Atomic read-modify-write. Invalid widget ids are ignored. */
+    suspend fun update(appWidgetId: Int, transform: (WidgetState) -> WidgetState): WidgetState? {
+        if (!isValidId(appWidgetId)) return null
+        var result: WidgetState? = null
+        dataStore.edit { prefs ->
+            val updated = transform(readState(prefs, appWidgetId)).let { it.copy(index = it.index.coerceAtLeast(0)) }
+            prefs[bucketKey(appWidgetId)] = updated.bucket.storageKey
+            prefs[indexKey(appWidgetId)] = updated.index
+            result = updated
+        }
+        return result
+    }
+
+    suspend fun clear(appWidgetIds: IntArray) {
+        dataStore.edit { prefs ->
+            appWidgetIds.forEach { id ->
+                prefs.remove(bucketKey(id))
+                prefs.remove(indexKey(id))
+            }
+        }
+    }
+
+    /** Removes state of widgets that no longer exist. */
+    suspend fun retainOnly(validIds: Set<Int>) {
+        dataStore.edit { prefs ->
+            prefs.asMap().keys
+                .filter { it.name.startsWith(WIDGET_PREFIX) }
+                .filter { key -> key.name.substringAfterLast('_').toIntOrNull()?.let { it !in validIds } ?: true }
+                .forEach { prefs.remove(it) }
+        }
+    }
+
+    val appSelectedBucket: Flow<TimeBucket> =
+        dataStore.data.map { TimeBucket.fromStorageKey(it[APP_BUCKET]) }.distinctUntilChanged()
+
+    suspend fun setAppSelectedBucket(bucket: TimeBucket) {
+        dataStore.edit { it[APP_BUCKET] = bucket.storageKey }
+    }
+
+    private fun readState(prefs: Preferences, appWidgetId: Int): WidgetState {
+        if (!isValidId(appWidgetId)) return WidgetState()
+        return WidgetState(
+            bucket = TimeBucket.fromStorageKey(prefs[bucketKey(appWidgetId)]),
+            index = (prefs[indexKey(appWidgetId)] ?: 0).coerceAtLeast(0),
+        )
+    }
+
+    companion object {
+        private const val WIDGET_PREFIX = "widget_"
+        private val APP_BUCKET = stringPreferencesKey("app_selected_bucket")
+        private fun bucketKey(id: Int) = stringPreferencesKey("${WIDGET_PREFIX}bucket_$id")
+        private fun indexKey(id: Int) = intPreferencesKey("${WIDGET_PREFIX}index_$id")
+        fun isValidId(appWidgetId: Int) = appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0
+    }
+}
