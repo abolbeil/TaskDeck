@@ -1,8 +1,8 @@
 # TaskDeck — Security & Performance Audit
 
-Build audited: `1.0.0` (versionCode 1), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
+Build audited: `1.1.0` (versionCode 2), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
 Method: source review + inspection of the **merged release manifest** and the **signed release APK**
-(`aapt2 dump`, `apksigner verify`), lint (`lintRelease`: 0 errors, 0 warnings), JVM unit tests (33/33 pass).
+(`aapt2 dump`, `apksigner verify`), lint (`lintRelease`: 0 errors, 0 warnings), JVM unit tests (38/38 pass).
 
 Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ known library behaviour (documented)
 
@@ -43,10 +43,11 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 
 | # | Rule | Status | Evidence |
 |---|------|--------|----------|
-| 4.1 | Parameterised SQL only | 🔎 | Every `@Query` in `TaskDao.kt` is a compile-time constant with `:bind` args; no `RawQuery`, no `execSQL` |
+| 4.1 | Parameterised SQL only | 🔎 | Every `@Query` in `TaskDao.kt` is a compile-time constant with `:bind` args; no `RawQuery`. The only `execSQL` calls are the constant `ALTER TABLE` statements of `MIGRATION_1_2` (no user input) |
 | 4.2 | SQL-injection-looking text stored literally | 🔎 | Instrumented test `maliciousLookingTitle_isStoredLiterally_parameterBinding` |
 | 4.3 | Length limits | 🔎 | Title 80 / note 500 code points (12 lines max), enforced while typing **and** again in the repository |
 | 4.4 | Control/bidi character sanitisation | 🔎 | `TaskInputSanitizer` strips C0/C1 controls, bidi overrides (U+202A–E, U+2066–9), BOM, private-use, unassigned and lone surrogates (unit-tested) |
+| 4.6 | Data survives updates | 🔎 | Schema v2 adds archive columns via `MIGRATION_1_2`; no destructive fallback is configured; `MigrationTest` (instrumented) verifies tasks + history survive v1 → v2 |
 | 4.5 | Atomic recurring rollover | 🔎 | `@Transaction completeTask` inserts history + advances/marks the task in one transaction; `undoCompletion` reverts in one transaction; FK `ON DELETE CASCADE` for history |
 
 ## 5. Build & supply chain
@@ -66,7 +67,7 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 |---|-----------|--------|----------|
 | 6.1 | Decode-time downsampling | 🔎 | API 28+: `ImageDecoder.setTargetSize` + `ALLOCATOR_SOFTWARE` + `MEMORY_POLICY_LOW_RAM`; API 26–27: `inJustDecodeBounds` + power-of-two `inSampleSize` + EXIF rotation |
 | 6.2 | Stored card image ≤ 800 px, thumbnail ≤ 360 px | 🔎 | `MAX_CARD_PX = 800`, `MAX_THUMB_PX = 360`, JPEG q85 / q78 |
-| 6.3 | RemoteViews payload cap | 🔎 | Widget decodes **one** thumbnail as `RGB_565` (≤ 360×360×2 = 253 KB), hard-checked against `MAX_WIDGET_BITMAP_BYTES` and halved if exceeded — far below the 1 MB binder limit. Icons are resource IDs (no bitmap) |
+| 6.3 | RemoteViews payload cap | 🔎 | Widget decodes **one** full-bleed hero image as `RGB_565`, ≤ 480 px long side and hard-capped at 480×480×2 = 450 KB (`MAX_WIDGET_HERO_BYTES`, shrunk further if exceeded). The same Bitmap instance is used for every responsive size, and RemoteViews' bitmap cache stores it once — below the 1 MB binder limit. Icons, scrims, buttons are resource drawables (no bitmaps) |
 | 6.4 | Buffers released | 🔎 | Every intermediate bitmap is `recycle()`d right after encoding |
 | 6.5 | Bounded in-app cache | 🔎 | `LruCache` sized by `allocationByteCount`, min(heap/16, 24 MB) |
 | 6.6 | No static Activity/View/Context leaks | 🔎 | Singletons (`AppGraph`, `AppDatabase`, `WidgetRefresher`) hold only `applicationContext`; UI state in `AndroidViewModel` + `StateFlow`; StrictMode `detectActivityLeaks` in debug |
@@ -95,6 +96,7 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 
 ## 9. Residual risks / notes
 
+- The widget's full-bleed photo layout should be checked on a real launcher at several sizes (see `RUNBOOK.md` §6).
 - On-device behaviour (widget rendering on specific launchers, Photo Picker on API 26–29 via the
   Play-services backport) was not exercised in this build environment (no emulator/KVM available).
   Run the instrumented tests and the manual checklist in `RUNBOOK.md` on a real device.

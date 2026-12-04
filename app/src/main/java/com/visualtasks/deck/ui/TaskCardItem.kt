@@ -61,6 +61,7 @@ fun TaskCardItem(
     onClick: () -> Unit,
     onSwipeUpComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    swipeEnabled: Boolean = true,
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { 120.dp.toPx() }
@@ -75,7 +76,8 @@ fun TaskCardItem(
                 translationY = offsetY.value
                 alpha = 1f - (-offsetY.value / (thresholdPx * 2.5f)).coerceIn(0f, 0.6f)
             }
-            .pointerInput(card.id) {
+            .pointerInput(card.id, swipeEnabled) {
+                if (!swipeEnabled) return@pointerInput
                 detectVerticalDragGestures(
                     onDragEnd = {
                         scope.launch {
@@ -129,7 +131,7 @@ fun TaskCardItem(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 12.dp),
                 ) {
-                    DueBadge(card.daysFromToday)
+                    if (card.isArchived) Tag(text = stringResource(R.string.bucket_archived)) else DueBadge(card.daysFromToday)
                     if (card.recurrence != RecurrenceType.NONE) {
                         Tag(text = "↻ " + recurrenceLabel(card.recurrence, card.recurrenceInterval))
                     }
@@ -235,6 +237,9 @@ fun recurrenceChoiceLabel(type: RecurrenceType): String = when (type) {
 @Composable
 fun bucketLabel(bucket: TimeBucket): String = stringResource(
     when (bucket) {
+        TimeBucket.OVERDUE -> R.string.bucket_overdue
+        TimeBucket.LATER -> R.string.bucket_later
+        TimeBucket.ARCHIVED -> R.string.bucket_archived
         TimeBucket.TODAY -> R.string.bucket_today
         TimeBucket.THIS_WEEK -> R.string.bucket_week
         TimeBucket.THIS_MONTH -> R.string.bucket_month

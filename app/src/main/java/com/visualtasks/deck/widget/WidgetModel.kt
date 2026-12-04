@@ -28,11 +28,12 @@ data class WidgetCard(
     val recurrence: RecurrenceType,
     val interval: Int,
     val icon: IconPreset,
+    val imageName: String?,
     val thumbName: String?,
 )
 
-/** Selection + (at most one) bounded RGB_565 thumbnail. */
-class WidgetModel(val selection: WidgetSelection, val thumbnail: Bitmap?)
+/** Selection + (at most one) bounded RGB_565 hero image. */
+class WidgetModel(val selection: WidgetSelection, val hero: Bitmap?)
 
 object WidgetSelector {
     fun tasksFor(tasks: List<TaskEntity>, bucket: TimeBucket, today: LocalDate): List<TaskEntity> =
@@ -56,6 +57,7 @@ object WidgetSelector {
                     recurrence = it.recurrence,
                     interval = it.recurrenceInterval,
                     icon = IconPreset.fromKey(it.iconKey),
+                    imageName = it.imageName,
                     thumbName = it.thumbName,
                 )
             },

@@ -2,4 +2,7 @@
 <resources>
     <color name="ic_launcher_background">#FF1F5C4D</color>
     <color name="splash_background">#FFF6FBF8</color>
+    <color name="widget_accent">#FF1F6B57</color>
+    <color name="widget_card_start">#FF2E7D6A</color>
+    <color name="widget_card_end">#FF15493C</color>
 </resources>

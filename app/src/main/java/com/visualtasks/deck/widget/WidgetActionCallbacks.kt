@@ -74,7 +74,7 @@ class CycleTimeframeAction : ActionCallback {
             val current = store.get(appWidgetId)
             // Ignore stale taps that refer to a timeframe the widget no longer shows.
             if (shownBucket == null || shownBucket == current.bucket.storageKey) {
-                store.update(appWidgetId) { WidgetStateStore.WidgetState(bucket = it.bucket.next(), index = 0) }
+                store.update(appWidgetId) { WidgetStateStore.WidgetState(bucket = it.bucket.nextForWidget(), index = 0) }
             }
             TaskCardWidget().update(context, glanceId)
         }
@@ -114,8 +114,11 @@ class CompleteTaskAction : ActionCallback {
 
 /** Helper for the bucket labels used on the widget. */
 internal fun TimeBucket.widgetLabelRes(): Int = when (this) {
+    TimeBucket.OVERDUE -> com.visualtasks.deck.R.string.bucket_overdue
     TimeBucket.TODAY -> com.visualtasks.deck.R.string.bucket_today_short
     TimeBucket.THIS_WEEK -> com.visualtasks.deck.R.string.bucket_week_short
     TimeBucket.THIS_MONTH -> com.visualtasks.deck.R.string.bucket_month_short
     TimeBucket.NEXT_MONTH -> com.visualtasks.deck.R.string.bucket_next_month_short
+    TimeBucket.LATER -> com.visualtasks.deck.R.string.bucket_later
+    TimeBucket.ARCHIVED -> com.visualtasks.deck.R.string.bucket_archived
 }

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,10 +44,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.visualtasks.deck.R
@@ -123,6 +126,7 @@ fun CalendarScheduleScreen(
                         isToday = date == state.today,
                         isSelected = date == state.selectedDate,
                         taskCount = state.taskCountByEpochDay[date.toEpochDay()] ?: 0,
+                        doneCount = state.completedCountByEpochDay[date.toEpochDay()] ?: 0,
                         isPast = date.isBefore(state.today),
                         onClick = { onSelectDate(date) },
                         modifier = Modifier.weight(1f),
@@ -150,7 +154,7 @@ fun CalendarScheduleScreen(
                 }
             }
         }
-        if (state.tasksOnSelectedDate.isEmpty()) {
+        if (state.tasksOnSelectedDate.isEmpty() && state.completedOnSelectedDate.isEmpty()) {
             item(key = "empty") {
                 Text(
                     text = stringResource(R.string.calendar_no_tasks),
@@ -192,6 +196,37 @@ fun CalendarScheduleScreen(
                 )
             }
         }
+        items(state.completedOnSelectedDate, key = { "done-${it.historyId}" }) { entry ->
+            ListItem(
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .alpha(0.55f),
+                leadingContent = {
+                    TaskVisual(
+                        imageName = entry.imageName,
+                        icon = entry.icon,
+                        iconSize = 32.dp,
+                        maxPx = 160,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                },
+                headlineContent = {
+                    Text(
+                        text = entry.title,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textDecoration = TextDecoration.LineThrough,
+                    )
+                },
+                supportingContent = { Text(stringResource(R.string.calendar_done)) },
+                trailingContent = {
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.calendar_done))
+                },
+            )
+        }
     }
 
     val rescheduleTarget = state.tasksOnSelectedDate.firstOrNull { it.id == rescheduleTaskId }
@@ -219,6 +254,7 @@ private fun DayCell(
     isToday: Boolean,
     isSelected: Boolean,
     taskCount: Int,
+    doneCount: Int,
     isPast: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -254,19 +290,30 @@ private fun DayCell(
                 )
             }
         }
-        if (taskCount > 0) {
+        if (taskCount > 0 || doneCount > 0) {
+            val open = minOf(taskCount, 3)
+            val done = minOf(doneCount, 3 - open)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 1.dp),
             ) {
-                repeat(minOf(taskCount, 3)) {
+                repeat(open) {
                     Box(
                         Modifier
                             .size(5.dp)
                             .clip(CircleShape)
                             .background(if (isPast) colors.error else colors.tertiary),
+                    )
+                }
+                // Completed occurrences: muted grey dots.
+                repeat(done) {
+                    Box(
+                        Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(colors.onSurface.copy(alpha = 0.3f)),
                     )
                 }
             }

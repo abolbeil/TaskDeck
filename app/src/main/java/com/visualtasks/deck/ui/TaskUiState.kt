@@ -24,8 +24,11 @@ data class TaskCardModel(
     val recurrence: RecurrenceType,
     val recurrenceInterval: Int,
     val daysFromToday: Long,
+    val isArchived: Boolean,
 ) {
-    val isOverdue: Boolean get() = daysFromToday < 0
+    val isRecurring: Boolean get() = recurrence.isRecurring
+
+    val isOverdue: Boolean get() = daysFromToday < 0 && !isArchived
 
     companion object {
         fun from(entity: TaskEntity, today: LocalDate) = TaskCardModel(
@@ -39,6 +42,7 @@ data class TaskCardModel(
             recurrence = entity.recurrence,
             recurrenceInterval = entity.recurrenceInterval,
             daysFromToday = ChronoUnit.DAYS.between(today, entity.dueDate),
+            isArchived = entity.isArchived,
         )
     }
 }
@@ -71,6 +75,19 @@ data class CalendarUiState(
     /** epochDay -> number of active tasks due that day, for the visible grid only. */
     val taskCountByEpochDay: Map<Long, Int>,
     val tasksOnSelectedDate: List<TaskCardModel>,
+    /** epochDay -> number of completed occurrences, shown greyed out. */
+    val completedCountByEpochDay: Map<Long, Int> = emptyMap(),
+    val completedOnSelectedDate: List<CompletedEntryModel> = emptyList(),
+)
+
+/** A completed occurrence shown greyed out in the calendar. */
+@Immutable
+data class CompletedEntryModel(
+    val historyId: Long,
+    val taskId: Long,
+    val title: String,
+    val icon: IconPreset,
+    val imageName: String?,
 )
 
 /** Opens the add/edit sheet. [taskId] null = new task (optionally pre-dated). */
@@ -79,5 +96,9 @@ data class EditorRequest(val taskId: Long?, val initialDate: LocalDate, val nonc
 
 sealed interface UiEvent {
     data class Completed(val result: CompletionResult) : UiEvent
+    data class Archived(val taskId: Long, val title: String) : UiEvent
+    data class Restored(val taskId: Long, val title: String) : UiEvent
+    data class Skipped(val taskId: Long, val previousDue: LocalDate, val nextDue: LocalDate) : UiEvent
+    data class Rescheduled(val taskId: Long, val previousDue: LocalDate, val newDue: LocalDate) : UiEvent
     data class Message(val messageRes: Int) : UiEvent
 }

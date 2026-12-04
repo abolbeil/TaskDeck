@@ -39,3 +39,14 @@ data class CompletionResult(
 ) {
     val wasRecurring: Boolean get() = nextDueEpochDay != null
 }
+
+/** A completed occurrence joined with its task, for the calendar's greyed-out "done" entries. */
+data class CompletedOccurrence(
+    val historyId: Long,
+    val taskId: Long,
+    val occurrenceEpochDay: Long,
+    val completedAtMillis: Long,
+    val title: String,
+    val iconKey: String?,
+    val imageName: String?,
+)

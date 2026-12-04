@@ -19,18 +19,37 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -42,16 +61,28 @@ import androidx.compose.ui.unit.dp
 import com.visualtasks.deck.R
 import com.visualtasks.deck.domain.IconPreset
 import com.visualtasks.deck.domain.TimeBucket
+import java.time.LocalDate
 import kotlin.math.absoluteValue
 
-/** Timeframe tabs + swipeable card deck + complete control. */
+/** Actions the deck can perform on a card. */
+class DeckActions(
+    val onComplete: (TaskCardModel) -> Unit,
+    val onEdit: (TaskCardModel) -> Unit,
+    val onMoveToToday: (TaskCardModel) -> Unit,
+    val onReschedule: (TaskCardModel, LocalDate) -> Unit,
+    val onSkip: (TaskCardModel) -> Unit,
+    val onArchive: (TaskCardModel) -> Unit,
+    val onRestore: (TaskCardModel) -> Unit,
+    val onDelete: (TaskCardModel) -> Unit,
+)
+
+/** Section tabs + swipeable card deck + per-section actions. */
 @Composable
 fun HomeDeckScreen(
     state: DeckUiState,
     onSelectBucket: (TimeBucket) -> Unit,
-    onComplete: (TaskCardModel) -> Unit,
-    onEdit: (TaskCardModel) -> Unit,
     onAddTask: () -> Unit,
+    actions: DeckActions,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -61,9 +92,9 @@ fun HomeDeckScreen(
                 CircularProgressIndicator()
             }
             state.cards.isEmpty() -> EmptyDeck(bucket = state.selectedBucket, onAddTask = onAddTask)
-            // Re-key per bucket so each timeframe starts at its first card.
+            // Re-key per section so each one starts at its first card.
             else -> key(state.selectedBucket) {
-                CardDeck(cards = state.cards, onComplete = onComplete, onEdit = onEdit)
+                CardDeck(bucket = state.selectedBucket, today = state.today, cards = state.cards, actions = actions)
             }
         }
     }
@@ -86,10 +117,15 @@ private fun BucketTabs(state: DeckUiState, onSelectBucket: (TimeBucket) -> Unit)
                         badge = {
                             if (count > 0) {
                                 Badge(
-                                    containerColor = if (bucket == TimeBucket.TODAY && state.cards.any { it.isOverdue } && bucket == state.selectedBucket) {
-                                        MaterialTheme.colorScheme.error
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
+                                    containerColor = when (bucket) {
+                                        TimeBucket.OVERDUE -> MaterialTheme.colorScheme.error
+                                        TimeBucket.ARCHIVED -> MaterialTheme.colorScheme.outline
+                                        else -> MaterialTheme.colorScheme.primary
+                                    },
+                                    contentColor = when (bucket) {
+                                        TimeBucket.OVERDUE -> MaterialTheme.colorScheme.onError
+                                        TimeBucket.ARCHIVED -> MaterialTheme.colorScheme.surface
+                                        else -> MaterialTheme.colorScheme.onPrimary
                                     },
                                 ) { Text(count.toString()) }
                             }
@@ -103,20 +139,21 @@ private fun BucketTabs(state: DeckUiState, onSelectBucket: (TimeBucket) -> Unit)
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CardDeck(
+    bucket: TimeBucket,
+    today: LocalDate,
     cards: List<TaskCardModel>,
-    onComplete: (TaskCardModel) -> Unit,
-    onEdit: (TaskCardModel) -> Unit,
+    actions: DeckActions,
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
     val view = LocalView.current
-    val completeCurrent = {
-        cards.getOrNull(pagerState.currentPage.coerceIn(0, (cards.size - 1).coerceAtLeast(0)))?.let {
-            view.confirmHaptic()
-            onComplete(it)
-        }
-    }
+    val archivedSection = bucket == TimeBucket.ARCHIVED
+    val current = cards.getOrNull(pagerState.currentPage.coerceIn(0, (cards.size - 1).coerceAtLeast(0)))
+
+    var rescheduleTaskId by rememberSaveable { mutableLongStateOf(-1L) }
+    var deleteTaskId by rememberSaveable { mutableLongStateOf(-1L) }
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -134,51 +171,163 @@ private fun CardDeck(
         ) { page ->
             val card = cards[page]
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            TaskCardItem(
-                card = card,
-                onClick = { onEdit(card) },
-                onSwipeUpComplete = {
-                    view.confirmHaptic()
-                    onComplete(card)
-                },
-                modifier = Modifier
-                    .widthIn(max = 520.dp)
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        // Peek effect computed in the draw phase: no recomposition while swiping.
-                        val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
-                            .absoluteValue.coerceIn(0f, 1f)
-                        val scale = 1f - 0.08f * offset
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = 1f - 0.35f * offset
+                TaskCardItem(
+                    card = card,
+                    onClick = { actions.onEdit(card) },
+                    onSwipeUpComplete = {
+                        view.confirmHaptic()
+                        actions.onComplete(card)
                     },
-            )
+                    swipeEnabled = !archivedSection,
+                    modifier = Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            // Peek effect computed in the draw phase: no recomposition while swiping.
+                            val offset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                                .absoluteValue.coerceIn(0f, 1f)
+                            val scale = 1f - 0.08f * offset
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = 1f - 0.35f * offset
+                        },
+                )
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.card_index, pagerState.currentPage + 1, cards.size),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(onClick = { completeCurrent() }) {
-                Icon(Icons.Filled.Check, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.action_complete))
+        Text(
+            text = stringResource(R.string.card_index, pagerState.currentPage + 1, cards.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+
+        if (current != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+            ) {
+                if (archivedSection) {
+                    FilledTonalButton(onClick = { actions.onRestore(current) }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_restore))
+                    }
+                    TextButton(onClick = { deleteTaskId = current.id }) {
+                        Icon(Icons.Filled.Delete, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_delete))
+                    }
+                } else {
+                    Button(onClick = {
+                        view.confirmHaptic()
+                        actions.onComplete(current)
+                    }) {
+                        Icon(Icons.Filled.Check, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_complete))
+                    }
+                    if (current.isOverdue) {
+                        FilledTonalButton(onClick = { actions.onMoveToToday(current) }) {
+                            Text(stringResource(R.string.action_move_today))
+                        }
+                    }
+                    MoreMenu(
+                        card = current,
+                        isDueToday = current.dueDate == today,
+                        onMoveToToday = { actions.onMoveToToday(current) },
+                        onReschedule = { rescheduleTaskId = current.id },
+                        onSkip = { actions.onSkip(current) },
+                        onArchive = { actions.onArchive(current) },
+                    )
+                }
             }
         }
         Text(
-            text = stringResource(R.string.swipe_up_hint),
+            text = stringResource(if (archivedSection) R.string.archived_on_hint else R.string.swipe_up_hint),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
+    }
+
+    val rescheduleTarget = cards.firstOrNull { it.id == rescheduleTaskId }
+    if (rescheduleTarget != null) {
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = maxOf(rescheduleTarget.dueDate, today).toPickerMillis())
+        DatePickerDialog(
+            onDismissRequest = { rescheduleTaskId = -1L },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { actions.onReschedule(rescheduleTarget, it.pickerMillisToLocalDate()) }
+                    rescheduleTaskId = -1L
+                }) { Text(stringResource(R.string.action_ok)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { rescheduleTaskId = -1L }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        ) { DatePicker(state = pickerState) }
+    }
+
+    val deleteTarget = cards.firstOrNull { it.id == deleteTaskId }
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { deleteTaskId = -1L },
+            title = { Text(stringResource(R.string.delete_confirm_title)) },
+            text = { Text(stringResource(R.string.delete_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteTaskId = -1L
+                    actions.onDelete(deleteTarget)
+                }) { Text(stringResource(R.string.action_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTaskId = -1L }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MoreMenu(
+    card: TaskCardModel,
+    isDueToday: Boolean,
+    onMoveToToday: () -> Unit,
+    onReschedule: () -> Unit,
+    onSkip: () -> Unit,
+    onArchive: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalIconButton(onClick = { expanded = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (!isDueToday && !card.isOverdue) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_move_today)) },
+                    onClick = { expanded = false; onMoveToToday() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_reschedule)) },
+                leadingIcon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                onClick = { expanded = false; onReschedule() },
+            )
+            if (card.isRecurring) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_skip)) },
+                    onClick = { expanded = false; onSkip() },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_archive)) },
+                onClick = { expanded = false; onArchive() },
+            )
+        }
     }
 }
 
@@ -199,17 +348,23 @@ private fun EmptyDeck(bucket: TimeBucket, onAddTask: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.headlineSmall)
         Text(
-            text = stringResource(R.string.empty_body, bucketLabel(bucket)),
+            text = if (bucket == TimeBucket.ARCHIVED) {
+                stringResource(R.string.archived_on_hint)
+            } else {
+                stringResource(R.string.empty_body, bucketLabel(bucket))
+            },
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp),
         )
-        Spacer(Modifier.height(24.dp))
-        FilledTonalButton(onClick = onAddTask) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.action_add_task))
+        if (bucket != TimeBucket.ARCHIVED && bucket != TimeBucket.OVERDUE) {
+            Spacer(Modifier.height(24.dp))
+            FilledTonalButton(onClick = onAddTask) {
+                Icon(Icons.Filled.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.action_add_task))
+            }
         }
     }
 }

@@ -116,6 +116,45 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                         )
                         if (result == SnackbarResult.ActionPerformed) viewModel.undo(r)
                     }
+                    is UiEvent.Archived -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.archived_snackbar, event.title),
+                            actionLabel = context.getString(R.string.action_undo),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.setArchived(event.taskId, archived = false)
+                    }
+                    is UiEvent.Restored -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.restored_snackbar, event.title),
+                            actionLabel = context.getString(R.string.action_undo),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.setArchived(event.taskId, archived = true)
+                    }
+                    is UiEvent.Skipped -> {
+                        val result = snackbarHostState.showSnackbar(
+                            message = context.getString(R.string.skipped_snackbar, event.nextDue.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))),
+                            actionLabel = context.getString(R.string.action_undo),
+                            withDismissAction = true,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoSkip(event)
+                    }
+                    is UiEvent.Rescheduled -> {
+                        val message = if (event.newDue == deckState.today) {
+                            context.getString(R.string.moved_today_snackbar)
+                        } else {
+                            context.getString(R.string.rescheduled_snackbar, event.newDue.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)))
+                        }
+                        val result = snackbarHostState.showSnackbar(
+                            message = message,
+                            actionLabel = context.getString(R.string.action_undo),
+                            withDismissAction = true,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) viewModel.undoReschedule(event)
+                    }
                     is UiEvent.Message -> snackbarHostState.showSnackbar(context.getString(event.messageRes))
                 }
             }
@@ -131,13 +170,24 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
             else -> LayoutClass.COMPACT
         }
 
+        val deckActions = remember(viewModel) {
+            DeckActions(
+                onComplete = viewModel::complete,
+                onEdit = { viewModel.openEditTask(it.id) },
+                onMoveToToday = viewModel::moveToToday,
+                onReschedule = { card, date -> viewModel.reschedule(card.id, date, card.dueDate) },
+                onSkip = viewModel::skip,
+                onArchive = viewModel::archive,
+                onRestore = viewModel::restore,
+                onDelete = { viewModel.delete(it.id) },
+            )
+        }
         val deck: @Composable (Modifier) -> Unit = { m ->
             HomeDeckScreen(
                 state = deckState,
                 onSelectBucket = viewModel::selectBucket,
-                onComplete = viewModel::complete,
-                onEdit = { viewModel.openEditTask(it.id) },
                 onAddTask = { viewModel.openNewTask() },
+                actions = deckActions,
                 modifier = m,
             )
         }

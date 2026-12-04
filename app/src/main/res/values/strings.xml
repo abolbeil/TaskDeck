@@ -4,6 +4,9 @@
     <string name="widget_name">TaskDeck card</string>
     <string name="widget_description">Swipe through today\'s, this week\'s and this month\'s task cards and tick them off from your home screen.</string>
 
+    <string name="bucket_overdue">Overdue</string>
+    <string name="bucket_later">Later</string>
+    <string name="bucket_archived">Archived</string>
     <string name="bucket_today">Today</string>
     <string name="bucket_week">This Week</string>
     <string name="bucket_month">This Month</string>
@@ -59,6 +62,23 @@
     <string name="action_next_month">Next month</string>
     <string name="action_change_timeframe">Change timeframe</string>
 
+    <string name="action_more">More actions</string>
+    <string name="action_move_today">Move to today</string>
+    <string name="action_skip">Skip this occurrence</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_editing">Keep editing</string>
+    <string name="action_close">Close</string>
+    <string name="discard_title">Discard this task?</string>
+    <string name="discard_body">What you\'ve entered will be lost.</string>
+    <string name="archived_snackbar">Archived “%1$s”</string>
+    <string name="restored_snackbar">Restored “%1$s”</string>
+    <string name="skipped_snackbar">Skipped · next on %1$s</string>
+    <string name="moved_today_snackbar">Moved to today</string>
+    <string name="rescheduled_snackbar">Rescheduled to %1$s</string>
+    <string name="archived_on_hint">Archived cards are hidden from every list and the widget.</string>
+
     <string name="nav_deck">Deck</string>
     <string name="nav_calendar">Calendar</string>
 
@@ -89,6 +109,7 @@
     <string name="calendar_tasks_on">Tasks on %1$s</string>
     <string name="calendar_no_tasks">Nothing scheduled for this day.</string>
     <string name="calendar_add_on_day">Add on this day</string>
+    <string name="calendar_done">Completed</string>
 
     <string name="widget_empty">Nothing left here 🎉</string>
     <string name="cd_task_photo">Task photo</string>

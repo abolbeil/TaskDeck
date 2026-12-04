@@ -135,11 +135,12 @@ Android Studio Profiler: **View ▸ Tool Windows ▸ Profiler**, attach to `com.
 
 ## 6. Manual widget checklist
 1. Long-press home screen ▸ Widgets ▸ TaskDeck ▸ add; resize small/wide/large.
-2. Tap the timeframe chip — cycles Today → Week → Month → Next Month.
+2. Tap the section chip — cycles Today → Week → Month → Next Month → Later → Overdue.
 3. ◀ / ▶ wrap around; index shows `n / total`.
 4. ✓ completes the visible task; the app's deck updates; recurring tasks move to the next date.
 5. Hammer ✓ rapidly — only one completion is recorded per visible card.
 6. Empty timeframe shows the empty state with no controls.
+7. Resize to 4×3 or larger with a photo task: the photo fills the whole widget, text stays readable.
 
 ## 7. Publishing an update (GitHub Release → Obtainium)
 

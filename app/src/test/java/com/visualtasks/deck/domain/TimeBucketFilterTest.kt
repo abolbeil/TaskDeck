@@ -11,7 +11,12 @@ import java.util.Locale
 
 class TimeBucketFilterTest {
 
-    private data class T(val id: Long, override val dueDate: LocalDate, override val isCompleted: Boolean = false) : Schedulable
+    private data class T(
+        val id: Long,
+        override val dueDate: LocalDate,
+        override val isCompleted: Boolean = false,
+        override val isArchived: Boolean = false,
+    ) : Schedulable
 
     private val iso: WeekFields = WeekFields.ISO // Monday-first
     private val us: WeekFields = WeekFields.of(Locale.US) // Sunday-first
@@ -137,7 +142,69 @@ class TimeBucketFilterTest {
         TimeBucket.entries.forEach { assertEquals(it, TimeBucket.fromStorageKey(it.storageKey)) }
         assertEquals(TimeBucket.TODAY, TimeBucket.fromStorageKey("garbage"))
         assertEquals(TimeBucket.TODAY, TimeBucket.fromStorageKey(null))
-        assertEquals(TimeBucket.THIS_WEEK, TimeBucket.TODAY.next())
-        assertEquals(TimeBucket.TODAY, TimeBucket.NEXT_MONTH.next())
+        assertEquals(TimeBucket.THIS_WEEK, TimeBucket.TODAY.nextForWidget())
+        assertEquals(TimeBucket.LATER, TimeBucket.NEXT_MONTH.nextForWidget())
+        assertEquals(TimeBucket.OVERDUE, TimeBucket.LATER.nextForWidget())
+        assertEquals(TimeBucket.TODAY, TimeBucket.OVERDUE.nextForWidget())
+        // Archived is never part of the widget cycle and is rejected from widget state.
+        assertFalse(TimeBucket.ARCHIVED in TimeBucket.WIDGET_CYCLE)
+        assertEquals(TimeBucket.TODAY, TimeBucket.fromWidgetKey(TimeBucket.ARCHIVED.storageKey))
+        // Walking the cycle visits every widget section exactly once.
+        val visited = generateSequence(TimeBucket.TODAY) { it.nextForWidget() }.take(TimeBucket.WIDGET_CYCLE.size).toSet()
+        assertEquals(TimeBucket.WIDGET_CYCLE.toSet(), visited)
+    }
+
+    @Test
+    fun overdue_onlyPastIncomplete() {
+        val today = d(2025, 3, 12)
+        val tasks = listOf(
+            T(1, today.minusDays(1)),
+            T(2, today.minusDays(30)),
+            T(3, today),
+            T(4, today.minusDays(2), isCompleted = true),
+            T(5, today.minusDays(3), isArchived = true),
+        )
+        assertEquals(listOf(2L, 1L), ids(tasks, TimeBucket.OVERDUE, today))
+    }
+
+    @Test
+    fun later_isEverythingAfterNextMonth() {
+        val today = d(2025, 3, 12)
+        val tasks = listOf(
+            T(1, d(2025, 4, 30)), // next month -> not later
+            T(2, d(2025, 5, 1)),
+            T(3, d(2026, 1, 1)),
+            T(4, d(2025, 3, 20)),
+        )
+        assertEquals(listOf(2L, 3L), ids(tasks, TimeBucket.LATER, today))
+    }
+
+    @Test
+    fun later_fromDecember_startsInFebruary() {
+        val today = d(2025, 12, 20)
+        val tasks = listOf(T(1, d(2026, 1, 31)), T(2, d(2026, 2, 1)))
+        assertEquals(listOf(2L), ids(tasks, TimeBucket.LATER, today))
+    }
+
+    @Test
+    fun everyOpenTask_landsInAtLeastOneDateSection() {
+        val today = d(2025, 3, 12)
+        val dates = (-60L..400L).map { today.plusDays(it) }
+        val tasks = dates.mapIndexed { i, date -> T(i.toLong(), date) }
+        val dateSections = TimeBucket.entries - TimeBucket.ARCHIVED
+        tasks.forEach { task ->
+            assertTrue("${task.dueDate} not covered", dateSections.any { TimeBucketFilter.matches(task, it, today, iso) })
+        }
+    }
+
+    @Test
+    fun archived_onlyInArchivedSection() {
+        val today = d(2025, 3, 12)
+        val tasks = listOf(T(1, today, isArchived = true), T(2, today.plusDays(90), isArchived = true), T(3, today))
+        TimeBucket.entries.filter { it != TimeBucket.ARCHIVED }.forEach { bucket ->
+            assertFalse(ids(tasks, bucket, today).contains(1L))
+            assertFalse(ids(tasks, bucket, today).contains(2L))
+        }
+        assertEquals(listOf(1L, 2L), ids(tasks, TimeBucket.ARCHIVED, today))
     }
 }
