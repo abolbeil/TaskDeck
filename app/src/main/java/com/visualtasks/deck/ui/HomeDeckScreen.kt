@@ -127,7 +127,7 @@ private fun BucketTabs(state: DeckUiState, onSelectBucket: (TimeBucket) -> Unit)
                                         TimeBucket.ARCHIVED -> MaterialTheme.colorScheme.surface
                                         else -> MaterialTheme.colorScheme.onPrimary
                                     },
-                                ) { Text(count.toString()) }
+                                ) { Text(stringResource(R.string.number, count)) }
                             }
                         },
                     ) {

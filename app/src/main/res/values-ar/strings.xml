@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TaskDeck</string>
+    <string name="widget_name">بطاقة TaskDeck</string>
+    <string name="widget_description">تصفّح بطاقات مهام اليوم والأسبوع والشهر وأنجِزها من الشاشة الرئيسية.</string>
+
+    <string name="bucket_overdue">متأخرة</string>
+    <string name="bucket_later">لاحقًا</string>
+    <string name="bucket_archived">المؤرشفة</string>
+    <string name="bucket_today">اليوم</string>
+    <string name="bucket_week">هذا الأسبوع</string>
+    <string name="bucket_month">هذا الشهر</string>
+    <string name="bucket_next_month">الشهر القادم</string>
+    <string name="bucket_today_short">اليوم</string>
+    <string name="bucket_week_short">الأسبوع</string>
+    <string name="bucket_month_short">الشهر</string>
+    <string name="bucket_next_month_short">الشهر القادم</string>
+
+    <string name="recurrence_none">مرة واحدة</string>
+    <string name="recurrence_daily">يوميًا</string>
+    <string name="recurrence_weekly">أسبوعيًا</string>
+    <string name="recurrence_monthly">شهريًا</string>
+    <string name="recurrence_yearly">سنويًا</string>
+    <string name="recurrence_custom">كل عدد من الأيام</string>
+    <plurals name="recurrence_custom_tag">
+        <item quantity="zero">كل %1$d يوم</item>
+        <item quantity="one">كل يوم</item>
+        <item quantity="two">كل يومين</item>
+        <item quantity="few">كل %1$d أيام</item>
+        <item quantity="many">كل %1$d يومًا</item>
+        <item quantity="other">كل %1$d يوم</item>
+    </plurals>
+
+    <string name="preset_gas">أسطوانة غاز</string>
+    <string name="preset_water_filter">فلتر ماء</string>
+    <string name="preset_electricity">فاتورة الكهرباء</string>
+    <string name="preset_water_bill">فاتورة الماء</string>
+    <string name="preset_rent">الإيجار</string>
+    <string name="preset_groceries">البقالة</string>
+    <string name="preset_vehicle">صيانة السيارة</string>
+    <string name="preset_medicine">الدواء</string>
+    <string name="preset_generic">عام</string>
+
+    <string name="due_today">مستحقة اليوم</string>
+    <string name="due_tomorrow">مستحقة غدًا</string>
+    <plurals name="due_in_days">
+        <item quantity="zero">بعد %1$d يوم</item>
+        <item quantity="one">بعد يوم</item>
+        <item quantity="two">بعد يومين</item>
+        <item quantity="few">بعد %1$d أيام</item>
+        <item quantity="many">بعد %1$d يومًا</item>
+        <item quantity="other">بعد %1$d يوم</item>
+    </plurals>
+    <string name="overdue_days">متأخرة · %1$d ي</string>
+    <string name="overdue">متأخرة</string>
+
+    <string name="action_complete">إنجاز</string>
+    <string name="action_undo">تراجع</string>
+    <string name="action_add_task">إضافة مهمة</string>
+    <string name="action_save">حفظ</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_ok">موافق</string>
+    <string name="action_reschedule">إعادة الجدولة</string>
+    <string name="action_pick_photo">اختيار صورة</string>
+    <string name="action_remove_photo">إزالة الصورة</string>
+    <string name="action_previous">البطاقة السابقة</string>
+    <string name="action_next">البطاقة التالية</string>
+    <string name="action_previous_month">الشهر السابق</string>
+    <string name="action_next_month">الشهر التالي</string>
+    <string name="action_change_timeframe">تغيير القسم</string>
+    <string name="action_more">إجراءات أخرى</string>
+    <string name="action_move_today">نقل إلى اليوم</string>
+    <string name="action_skip">تخطي هذه المرة</string>
+    <string name="action_archive">أرشفة</string>
+    <string name="action_restore">استعادة</string>
+    <string name="action_discard">تجاهل</string>
+    <string name="action_keep_editing">متابعة التعديل</string>
+    <string name="action_close">إغلاق</string>
+    <string name="discard_title">تجاهل هذه المهمة؟</string>
+    <string name="discard_body">ستفقد ما أدخلته.</string>
+    <string name="archived_snackbar">تمت أرشفة «%1$s»</string>
+    <string name="restored_snackbar">تمت استعادة «%1$s»</string>
+    <string name="skipped_snackbar">تم التخطي · الموعد التالي %1$s</string>
+    <string name="moved_today_snackbar">نُقلت إلى اليوم</string>
+    <string name="rescheduled_snackbar">أُعيدت جدولتها إلى %1$s</string>
+    <string name="archived_on_hint">البطاقات المؤرشفة مخفية من كل القوائم ومن الأداة.</string>
+
+    <string name="nav_deck">البطاقات</string>
+    <string name="nav_calendar">التقويم</string>
+
+    <string name="completed_snackbar">تم إنجاز «%1$s»</string>
+    <string name="completed_recurring_snackbar">تم إنجاز «%1$s» · الموعد التالي %2$s</string>
+    <string name="task_saved">تم حفظ المهمة</string>
+    <string name="task_deleted">تم حذف المهمة</string>
+    <string name="image_import_failed">تعذّر استيراد هذه الصورة</string>
+    <string name="task_save_failed">تعذّر حفظ المهمة</string>
+
+    <string name="empty_title">لا شيء متبقٍ</string>
+    <string name="empty_body">لا توجد مهام في قسم %1$s.</string>
+    <string name="swipe_up_hint">اسحب لأعلى أو اضغط «إنجاز»</string>
+    <string name="card_index">%1$d / %2$d</string>
+    <string name="char_counter">%1$d / %2$d</string>
+    <string name="number">%1$d</string>
+    <string name="chip_label">%1$s ▾</string>
+    <string name="chip_label_with_index">%1$s · %2$d/%3$d ▾</string>
+    <string name="recurrence_tag">↻ %1$s</string>
+    <string name="overdue_badge">⚠ %1$s</string>
+    <string name="label_separator">%1$s · %2$s</string>
+    <string name="cd_calendar_day">%1$s، %2$s</string>
+    <string name="cd_calendar_today">اليوم</string>
+
+    <string name="sheet_new_task">مهمة جديدة</string>
+    <string name="sheet_edit_task">تعديل المهمة</string>
+    <string name="field_title">العنوان</string>
+    <string name="field_note">ملاحظة (اختياري)</string>
+    <string name="field_visual">صورة البطاقة</string>
+    <string name="field_due_date">تاريخ الاستحقاق</string>
+    <string name="field_repeat">التكرار</string>
+    <string name="field_interval_days">كل كم يومًا؟</string>
+    <string name="title_required">العنوان مطلوب</string>
+    <string name="delete_confirm_title">حذف هذه المهمة؟</string>
+    <string name="delete_confirm_body">ستُحذف المهمة وصورتها وسجل إنجازها من هذا الجهاز.</string>
+
+    <string name="calendar_tasks_on">مهام %1$s</string>
+    <string name="calendar_no_tasks">لا شيء مجدول في هذا اليوم.</string>
+    <string name="calendar_add_on_day">إضافة في هذا اليوم</string>
+    <string name="calendar_done">مُنجزة</string>
+
+    <string name="widget_empty">لا شيء متبقٍ هنا 🎉</string>
+    <string name="cd_task_photo">صورة المهمة</string>
+    <string name="cd_task_icon">أيقونة المهمة</string>
+
+    <string name="action_export">تصدير نسخة احتياطية</string>
+    <string name="action_import">استيراد نسخة احتياطية</string>
+    <string name="action_about">حول التطبيق والخصوصية</string>
+    <string name="import_mode_title">استيراد نسخة احتياطية</string>
+    <string name="import_mode_body">هل تريد إضافة مهام النسخة الاحتياطية إلى مهام هذا الجهاز، أم استبدال كل ما على الجهاز بها؟</string>
+    <string name="import_merge">إضافة إلى الموجود</string>
+    <string name="import_replace">استبدال الكل</string>
+    <string name="import_replace_confirm_title">استبدال كل المهام؟</string>
+    <string name="import_replace_confirm_body">ستُحذف كل المهام والصور والسجل من هذا الجهاز وتُستبدل بالنسخة الاحتياطية. لا يمكن التراجع عن ذلك.</string>
+    <string name="import_invalid">هذا الملف ليس نسخة احتياطية صالحة من TaskDeck</string>
+    <string name="export_failed">تعذّر حفظ النسخة الاحتياطية</string>
+    <string name="backup_working">جارٍ تجهيز النسخة الاحتياطية…</string>
+    <plurals name="export_done">
+        <item quantity="zero">تم حفظ النسخة الاحتياطية · لا مهام</item>
+        <item quantity="one">تم حفظ النسخة الاحتياطية · مهمة واحدة</item>
+        <item quantity="two">تم حفظ النسخة الاحتياطية · مهمتان</item>
+        <item quantity="few">تم حفظ النسخة الاحتياطية · %1$d مهام</item>
+        <item quantity="many">تم حفظ النسخة الاحتياطية · %1$d مهمة</item>
+        <item quantity="other">تم حفظ النسخة الاحتياطية · %1$d مهمة</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="zero">لم تُستورد أي مهمة</item>
+        <item quantity="one">تم استيراد مهمة واحدة</item>
+        <item quantity="two">تم استيراد مهمتين</item>
+        <item quantity="few">تم استيراد %1$d مهام</item>
+        <item quantity="many">تم استيراد %1$d مهمة</item>
+        <item quantity="other">تم استيراد %1$d مهمة</item>
+    </plurals>
+    <plurals name="cd_tasks_due">
+        <item quantity="zero">لا مهام مستحقة</item>
+        <item quantity="one">مهمة واحدة مستحقة</item>
+        <item quantity="two">مهمتان مستحقتان</item>
+        <item quantity="few">%1$d مهام مستحقة</item>
+        <item quantity="many">%1$d مهمة مستحقة</item>
+        <item quantity="other">%1$d مهمة مستحقة</item>
+    </plurals>
+    <plurals name="cd_tasks_done">
+        <item quantity="zero">لا مهام مُنجزة</item>
+        <item quantity="one">مهمة واحدة مُنجزة</item>
+        <item quantity="two">مهمتان مُنجزتان</item>
+        <item quantity="few">%1$d مهام مُنجزة</item>
+        <item quantity="many">%1$d مهمة مُنجزة</item>
+        <item quantity="other">%1$d مهمة مُنجزة</item>
+    </plurals>
+
+    <string name="about_title">حول TaskDeck</string>
+    <string name="about_body">الإصدار %1$s\n\nيعمل TaskDeck دون اتصال بالكامل. لا يملك إذن الوصول إلى الإنترنت، ولا يتطلب حسابًا، ولا يعرض إعلانات ولا يجمع إحصاءات. تُحفظ مهامك وصورك وسجلك على هذا الجهاز فقط ولا تُرفع أبدًا. النسخ الاحتياطي للجهاز معطّل، لذا استخدم «تصدير نسخة احتياطية» للاحتفاظ بنسخة.\n\nTaskDeck أداة تذكير وليس جهازًا طبيًا: اتبع دائمًا تعليمات طبيبك أو الصيدلي بشأن الأدوية.\n\nللإبلاغ عن ثغرات أمنية: يُرجى اتباع ما ورد في ملف SECURITY.md في مستودع المشروع.</string>
+</resources>

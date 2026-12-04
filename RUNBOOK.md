@@ -133,6 +133,15 @@ Android Studio Profiler: **View ▸ Tool Windows ▸ Profiler**, attach to `com.
 *Memory* (capture heap dump after swiping photo cards; Bitmap count should stay small) and
 *CPU ▸ System Trace* (frames should stay under 16.6 ms / 8.3 ms on 60/120 Hz).
 
+## 5b. Manual checks added in 1.2.0
+- **Backup:** ⋮ → Export backup → save → delete a task → ⋮ → Import backup → *Add to existing* →
+  the task returns (with photo). Repeat with *Replace all* and confirm the warning dialog.
+- **Arabic / RTL:** Android 13+: Settings → Apps → TaskDeck → Language → العربية. Check mirrored
+  layout, widget arrows, Arabic digits/plurals, calendar week start.
+- **TalkBack:** on a card, swipe up/down for actions → *Complete*. In the calendar, each day reads
+  "date, today, N tasks due, N done".
+- **Widget 2×2:** the ✓ and ▶ buttons are easy to hit; ▶ wraps to the first card.
+
 ## 6. Manual widget checklist
 1. Long-press home screen ▸ Widgets ▸ TaskDeck ▸ add; resize small/wide/large.
 2. Tap the section chip — cycles Today → Week → Month → Next Month → Later → Overdue.

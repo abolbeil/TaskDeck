@@ -250,7 +250,7 @@ private fun TaskForm(
             label = { Text(stringResource(R.string.field_title)) },
             singleLine = true,
             isError = title.isNotEmpty() && !titleValid,
-            supportingText = { Text("${title.codePointCount(0, title.length)} / ${TaskInputSanitizer.MAX_TITLE_LENGTH}") },
+            supportingText = { Text(stringResource(R.string.char_counter, title.codePointCount(0, title.length), TaskInputSanitizer.MAX_TITLE_LENGTH)) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -263,7 +263,7 @@ private fun TaskForm(
             label = { Text(stringResource(R.string.field_note)) },
             minLines = 2,
             maxLines = 5,
-            supportingText = { Text("${note.codePointCount(0, note.length)} / ${TaskInputSanitizer.MAX_NOTE_LENGTH}") },
+            supportingText = { Text(stringResource(R.string.char_counter, note.codePointCount(0, note.length), TaskInputSanitizer.MAX_NOTE_LENGTH)) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -333,8 +333,10 @@ private fun TaskForm(
             OutlinedTextField(
                 value = interval.toString(),
                 onValueChange = { raw ->
-                    val digits = raw.filter(Char::isDigit).take(3)
-                    interval = RecurrenceCalculator.clampInterval(digits.toIntOrNull() ?: RecurrenceType.MIN_CUSTOM_INTERVAL)
+                    // Accept any Unicode decimal digits (e.g. Arabic-Indic ٠-٩), normalised to 0-9.
+                    val digits = raw.mapNotNull { c -> Character.digit(c, 10).takeIf { it >= 0 } }.take(3)
+                    val value = digits.fold(0) { acc, d -> acc * 10 + d }
+                    interval = RecurrenceCalculator.clampInterval(if (digits.isEmpty()) RecurrenceType.MIN_CUSTOM_INTERVAL else value)
                 },
                 label = { Text(stringResource(R.string.field_interval_days)) },
                 singleLine = true,

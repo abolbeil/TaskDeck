@@ -46,6 +46,21 @@ abstract class TaskDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     abstract suspend fun insert(task: TaskEntity): Long
 
+    // ---- Backup / restore ----
+
+    @Query("SELECT * FROM tasks ORDER BY id ASC")
+    abstract suspend fun getAllTasks(): List<TaskEntity>
+
+    @Query("SELECT * FROM completion_history ORDER BY id ASC")
+    abstract suspend fun getAllHistory(): List<CompletionHistoryEntity>
+
+    /** Deletes every task; history rows go with them via `ON DELETE CASCADE`. */
+    @Query("DELETE FROM tasks")
+    abstract suspend fun deleteAllTasks(): Int
+
+    @Insert
+    abstract suspend fun insertAllHistory(entries: List<CompletionHistoryEntity>)
+
     @Update
     abstract suspend fun update(task: TaskEntity): Int
 
@@ -54,6 +69,28 @@ abstract class TaskDao {
 
     @Query("UPDATE tasks SET due_epoch_day = :epochDay, anchor_day = :anchorDay, is_archived = 0, archived_at = NULL, updated_at = :now WHERE id = :id AND is_completed = 0")
     abstract suspend fun reschedule(id: Long, epochDay: Long, anchorDay: Int, now: Long): Int
+
+    @Query("UPDATE tasks SET due_epoch_day = :epochDay, anchor_day = :anchorDay, is_archived = :archived, archived_at = :archivedAt, updated_at = :now WHERE id = :id AND is_completed = 0")
+    abstract suspend fun restoreSchedule(id: Long, epochDay: Long, anchorDay: Int, archived: Boolean, archivedAt: Long?, now: Long): Int
+
+    /**
+     * Atomically moves a task to [date] (resetting the month-end anchor and un-archiving it) and
+     * returns a snapshot of the previous schedule so that Undo restores it exactly.
+     */
+    @Transaction
+    open suspend fun rescheduleWithSnapshot(id: Long, date: LocalDate, nowMillis: Long): ScheduleSnapshot? {
+        val task = getById(id) ?: return null
+        if (task.isCompleted) return null
+        val snapshot = ScheduleSnapshot(
+            taskId = id,
+            dueEpochDay = task.dueEpochDay,
+            anchorDay = task.anchorDay,
+            isArchived = task.isArchived,
+            archivedAt = task.archivedAtMillis,
+        )
+        if (reschedule(id, date.toEpochDay(), date.dayOfMonth, nowMillis) == 0) return null
+        return snapshot
+    }
 
     @Query("UPDATE tasks SET is_completed = :completed, completed_at = :completedAt, due_epoch_day = :dueEpochDay, updated_at = :now WHERE id = :id")
     abstract suspend fun setCompletionState(id: Long, completed: Boolean, completedAt: Long?, dueEpochDay: Long, now: Long): Int

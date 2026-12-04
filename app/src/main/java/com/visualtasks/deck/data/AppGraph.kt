@@ -11,6 +11,20 @@ object AppGraph {
     @Volatile private var repository: TaskRepository? = null
     @Volatile private var imageStorage: ImageStorageManager? = null
     @Volatile private var widgetStateStore: WidgetStateStore? = null
+    @Volatile private var backupManager: TaskBackupManager? = null
+
+    fun backupManager(context: Context): TaskBackupManager =
+        backupManager ?: synchronized(this) {
+            backupManager ?: run {
+                val app = context.applicationContext
+                TaskBackupManager(
+                    context = app,
+                    database = AppDatabase.get(app),
+                    images = imageStorage(app),
+                    onDataChanged = { WidgetRefresher.requestRefresh(app) },
+                )
+            }.also { backupManager = it }
+        }
 
     fun imageStorage(context: Context): ImageStorageManager =
         imageStorage ?: synchronized(this) {

@@ -50,3 +50,12 @@ data class CompletedOccurrence(
     val iconKey: String?,
     val imageName: String?,
 )
+
+/** The schedule fields a reschedule changes; used to undo it exactly. */
+data class ScheduleSnapshot(
+    val taskId: Long,
+    val dueEpochDay: Long,
+    val anchorDay: Int,
+    val isArchived: Boolean,
+    val archivedAt: Long?,
+)

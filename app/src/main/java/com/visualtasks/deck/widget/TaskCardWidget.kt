@@ -32,6 +32,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.ContentScale
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
@@ -166,118 +167,84 @@ private fun WidgetContent(model: WidgetModel) {
         Box(modifier = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_scrim))) {}
 
         // ---- Layer 3: content ----
-        Column(modifier = GlanceModifier.fillMaxSize().padding(10.dp)) {
-            // Top row: section chip (cycles), index pill / small complete button
+        // Every interactive element sits in a transparent touch box of at least
+        // TOUCH_MIN (48dp; 44dp on the 2x2 size) so it meets Android's touch-target guidance
+        // and WCAG 2.2 SC 2.5.8, while the visible circles stay compact.
+        val touch = if (short) 44.dp else TOUCH_MIN
+        val chipLabel = context.getString(selection.bucket.widgetLabelRes())
+        val chipText = if (short && selection.count > 0) {
+            context.getString(R.string.chip_label_with_index, chipLabel, selection.index + 1, selection.count)
+        } else {
+            context.getString(R.string.chip_label, chipLabel)
+        }
+        val prev: @Composable () -> Unit = {
+            NavButton(
+                icon = R.drawable.ic_widget_prev,
+                description = context.getString(R.string.action_previous),
+                action = actionRunCallback<PreviousCardAction>(positionParams),
+                size = if (short) 30.dp else 38.dp,
+                touch = touch,
+            )
+        }
+        val next: @Composable () -> Unit = {
+            NavButton(
+                icon = R.drawable.ic_widget_next,
+                description = context.getString(R.string.action_next),
+                action = actionRunCallback<NextCardAction>(positionParams),
+                size = if (short) 30.dp else 38.dp,
+                touch = touch,
+            )
+        }
+
+        Column(modifier = GlanceModifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp)) {
+            // Top row: section chip (cycles), index pill / complete button on short widgets
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val label = context.getString(selection.bucket.widgetLabelRes())
-                val chipText = if (short && selection.count > 0) {
-                    label + "  " + context.getString(R.string.card_index, selection.index + 1, selection.count)
-                } else {
-                    label
-                }
-                Pill(
-                    text = "$chipText  ▾",
-                    background = R.drawable.widget_chip_bg,
-                    fontSize = 13.sp,
-                    bold = true,
+                Box(
                     modifier = GlanceModifier
+                        .height(touch)
+                        .padding(start = 4.dp)
                         .clickable(actionRunCallback<CycleTimeframeAction>(positionParams))
-                        .semantics { contentDescription = context.getString(R.string.action_change_timeframe) },
-                )
+                        .semantics { contentDescription = context.getString(R.string.action_change_timeframe) + ": " + chipLabel },
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Pill(text = chipText, background = R.drawable.widget_chip_bg, fontSize = 13.sp, bold = true)
+                }
                 Spacer(GlanceModifier.defaultWeight())
                 if (short && completeAction != null) {
-                    CompleteButton(size = 32.dp, iconSize = 18.dp, action = completeAction)
+                    CompleteButton(size = 34.dp, iconSize = 18.dp, touch = touch, action = completeAction)
                 } else if (!short && selection.count > 0) {
                     Pill(
                         text = context.getString(R.string.card_index, selection.index + 1, selection.count),
                         background = R.drawable.widget_chip_bg,
                         fontSize = 12.sp,
                         bold = false,
+                        modifier = GlanceModifier.padding(end = 4.dp),
                     )
                 }
             }
 
-            // Middle: icon (no photo) and edge-centred navigation buttons
-            Box(
-                modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    card == null -> Text(
-                        text = context.getString(R.string.widget_empty),
-                        style = TextStyle(color = White, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
-                        modifier = GlanceModifier.padding(horizontal = 8.dp),
-                    )
-                    model.hero == null -> {
-                        val halo = if (short) 40.dp else if (narrow) 64.dp else 84.dp
-                        Box(
-                            modifier = GlanceModifier.size(halo).background(ImageProvider(R.drawable.widget_icon_halo)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Image(
-                                provider = ImageProvider(card.icon.drawableRes),
-                                contentDescription = context.getString(R.string.cd_task_icon),
-                                modifier = GlanceModifier.size(halo * 0.62f),
-                            )
-                        }
-                    }
-                }
-                if (selection.count > 1) {
-                    Row(
-                        modifier = GlanceModifier.fillMaxWidth().fillMaxHeight(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        NavButton(
-                            icon = R.drawable.ic_widget_prev,
-                            description = context.getString(R.string.action_previous),
-                            action = actionRunCallback<PreviousCardAction>(positionParams),
-                            size = if (short) 30.dp else 38.dp,
-                        )
-                        Spacer(GlanceModifier.defaultWeight())
-                        NavButton(
-                            icon = R.drawable.ic_widget_next,
-                            description = context.getString(R.string.action_next),
-                            action = actionRunCallback<NextCardAction>(positionParams),
-                            size = if (short) 30.dp else 38.dp,
-                        )
-                    }
-                }
-            }
-
-            // Bottom: badges + title (+ complete button on taller widgets)
-            if (card != null) {
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            if (short) {
+                // Short widgets: one row with the title, flanked by the navigation buttons.
+                // On the 2x2 size only "next" is shown (navigation wraps around).
+                Row(
+                    modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val canNavigate = selection.count > 1
+                    if (canNavigate && !narrow) prev() else Spacer(GlanceModifier.width(4.dp))
                     Column(modifier = GlanceModifier.defaultWeight()) {
-                        if (!short) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Pill(
-                                    text = dueLabel(context, card.daysFromToday),
-                                    background = if (card.daysFromToday < 0) R.drawable.widget_badge_overdue_bg else R.drawable.widget_badge_bg,
-                                    fontSize = 11.sp,
-                                    bold = true,
-                                )
-                                if (card.recurrence != RecurrenceType.NONE && !narrow) {
-                                    Spacer(GlanceModifier.width(6.dp))
-                                    Pill(
-                                        text = "↻ " + recurrenceLabel(context, card.recurrence, card.interval),
-                                        background = R.drawable.widget_badge_bg,
-                                        fontSize = 11.sp,
-                                        bold = false,
-                                    )
-                                }
-                            }
-                            Spacer(GlanceModifier.height(6.dp))
-                        }
-                        Text(
-                            text = card.title,
-                            style = TextStyle(
-                                color = White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = if (short) 14.sp else if (narrow) 16.sp else 20.sp,
-                            ),
-                            maxLines = if (short) 1 else 2,
-                        )
-                        if (short) {
+                        if (card == null) {
+                            Text(
+                                text = context.getString(R.string.widget_empty),
+                                style = TextStyle(color = White, fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                                maxLines = 2,
+                            )
+                        } else {
+                            Text(
+                                text = card.title,
+                                style = TextStyle(color = White, fontWeight = FontWeight.Bold, fontSize = 14.sp),
+                                maxLines = 1,
+                            )
                             Text(
                                 text = dueLabel(context, card.daysFromToday),
                                 style = TextStyle(
@@ -289,15 +256,112 @@ private fun WidgetContent(model: WidgetModel) {
                             )
                         }
                     }
-                    if (!short && completeAction != null) {
-                        Spacer(GlanceModifier.width(10.dp))
-                        CompleteButton(size = if (narrow) 44.dp else 52.dp, iconSize = if (narrow) 22.dp else 26.dp, action = completeAction)
-                    }
+                    if (canNavigate) next()
                 }
+            } else {
+                TallContent(model, completeAction, narrow, prev, next)
             }
         }
     }
 }
+
+@Composable
+private fun ColumnScope.TallContent(
+    model: WidgetModel,
+    completeAction: Action?,
+    narrow: Boolean,
+    prev: @Composable () -> Unit,
+    next: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val selection = model.selection
+    val card = selection.card
+    // Middle: icon (no photo) and edge-centred navigation buttons
+    Box(
+        modifier = GlanceModifier.defaultWeight().fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            card == null -> Text(
+                text = context.getString(R.string.widget_empty),
+                style = TextStyle(color = White, fontSize = 15.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center),
+                modifier = GlanceModifier.padding(horizontal = 8.dp),
+            )
+            model.hero == null -> {
+                val halo = if (narrow) 64.dp else 84.dp
+                Box(
+                    modifier = GlanceModifier.size(halo).background(ImageProvider(R.drawable.widget_icon_halo)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        provider = ImageProvider(card.icon.drawableRes),
+                        contentDescription = context.getString(R.string.cd_task_icon),
+                        modifier = GlanceModifier.size(halo * 0.62f),
+                    )
+                }
+            }
+        }
+        if (selection.count > 1) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().fillMaxHeight(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                prev()
+                Spacer(GlanceModifier.defaultWeight())
+                next()
+            }
+        }
+    }
+
+    // Bottom: badges + title + complete button
+    if (card != null) {
+        Row(
+            modifier = GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pill(
+                        text = dueLabel(context, card.daysFromToday),
+                        background = if (card.daysFromToday < 0) R.drawable.widget_badge_overdue_bg else R.drawable.widget_badge_bg,
+                        fontSize = 11.sp,
+                        bold = true,
+                    )
+                    if (card.recurrence != RecurrenceType.NONE && !narrow) {
+                        Spacer(GlanceModifier.width(6.dp))
+                        Pill(
+                            text = context.getString(R.string.recurrence_tag, recurrenceLabel(context, card.recurrence, card.interval)),
+                            background = R.drawable.widget_badge_bg,
+                            fontSize = 11.sp,
+                            bold = false,
+                        )
+                    }
+                }
+                Spacer(GlanceModifier.height(6.dp))
+                Text(
+                    text = card.title,
+                    style = TextStyle(
+                        color = White,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = if (narrow) 16.sp else 20.sp,
+                    ),
+                    maxLines = 2,
+                )
+            }
+            if (completeAction != null) {
+                Spacer(GlanceModifier.width(6.dp))
+                CompleteButton(
+                    size = if (narrow) 44.dp else 52.dp,
+                    iconSize = if (narrow) 22.dp else 26.dp,
+                    touch = if (narrow) TOUCH_MIN else 56.dp,
+                    action = completeAction,
+                )
+            }
+        }
+    }
+}
+
+private val TOUCH_MIN = 48.dp
 
 @Composable
 private fun Pill(
@@ -321,41 +385,49 @@ private fun Pill(
 }
 
 @Composable
-private fun NavButton(icon: Int, description: String, action: Action, size: Dp) {
+private fun NavButton(icon: Int, description: String, action: Action, size: Dp, touch: Dp) {
     Box(
         modifier = GlanceModifier
-            .size(size)
-            .background(ImageProvider(R.drawable.widget_btn_circle))
+            .size(touch)
             .clickable(action)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            provider = ImageProvider(icon),
-            contentDescription = description,
-            colorFilter = ColorFilter.tint(White),
-            modifier = GlanceModifier.size(size * 0.5f),
-        )
+        Box(
+            modifier = GlanceModifier.size(size).background(ImageProvider(R.drawable.widget_btn_circle)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(icon),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(White),
+                modifier = GlanceModifier.size(size * 0.5f),
+            )
+        }
     }
 }
 
 @Composable
-private fun CompleteButton(size: Dp, iconSize: Dp, action: Action) {
+private fun CompleteButton(size: Dp, iconSize: Dp, touch: Dp, action: Action) {
     val description = LocalContext.current.getString(R.string.action_complete)
     Box(
         modifier = GlanceModifier
-            .size(size)
-            .background(ImageProvider(R.drawable.widget_fab_bg))
+            .size(touch)
             .clickable(action)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Image(
-            provider = ImageProvider(R.drawable.ic_widget_check),
-            contentDescription = description,
-            colorFilter = ColorFilter.tint(White),
-            modifier = GlanceModifier.size(iconSize),
-        )
+        Box(
+            modifier = GlanceModifier.size(size).background(ImageProvider(R.drawable.widget_fab_bg)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_check),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(White),
+                modifier = GlanceModifier.size(iconSize),
+            )
+        }
     }
 }
 

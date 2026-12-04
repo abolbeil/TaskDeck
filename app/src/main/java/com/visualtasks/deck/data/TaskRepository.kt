@@ -139,9 +139,23 @@ class TaskRepository(
         dao.undoCompletion(result, clock.millis()).also { if (it) onDataChanged() }
     }
 
-    suspend fun reschedule(id: Long, date: LocalDate): Boolean = withContext(Dispatchers.IO) {
-        if (id <= 0) return@withContext false
-        (dao.reschedule(id, date.toEpochDay(), date.dayOfMonth, clock.millis()) > 0).also { if (it) onDataChanged() }
+    suspend fun reschedule(id: Long, date: LocalDate): ScheduleSnapshot? = withContext(Dispatchers.IO) {
+        if (id <= 0) return@withContext null
+        dao.rescheduleWithSnapshot(id, date, clock.millis())?.also { onDataChanged() }
+    }
+
+    /** Reverts [reschedule]: due date, month-end anchor and archive state. */
+    suspend fun restoreSchedule(snapshot: ScheduleSnapshot): Boolean = withContext(Dispatchers.IO) {
+        (
+            dao.restoreSchedule(
+                id = snapshot.taskId,
+                epochDay = snapshot.dueEpochDay,
+                anchorDay = snapshot.anchorDay,
+                archived = snapshot.isArchived,
+                archivedAt = snapshot.archivedAt,
+                now = clock.millis(),
+            ) > 0
+            ).also { if (it) onDataChanged() }
     }
 
     suspend fun setArchived(id: Long, archived: Boolean): Boolean = withContext(Dispatchers.IO) {

@@ -99,6 +99,7 @@ sealed interface UiEvent {
     data class Archived(val taskId: Long, val title: String) : UiEvent
     data class Restored(val taskId: Long, val title: String) : UiEvent
     data class Skipped(val taskId: Long, val previousDue: LocalDate, val nextDue: LocalDate) : UiEvent
-    data class Rescheduled(val taskId: Long, val previousDue: LocalDate, val newDue: LocalDate) : UiEvent
+    data class Rescheduled(val snapshot: com.visualtasks.deck.data.ScheduleSnapshot, val newDue: LocalDate) : UiEvent
     data class Message(val messageRes: Int) : UiEvent
+    data class Counted(val pluralRes: Int, val count: Int) : UiEvent
 }

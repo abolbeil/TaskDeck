@@ -1,8 +1,8 @@
 # TaskDeck — Security & Performance Audit
 
-Build audited: `1.1.0` (versionCode 2), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
+Build audited: `1.2.0` (versionCode 3), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
 Method: source review + inspection of the **merged release manifest** and the **signed release APK**
-(`aapt2 dump`, `apksigner verify`), lint (`lintRelease`: 0 errors, 0 warnings), JVM unit tests (38/38 pass).
+(`aapt2 dump`, `apksigner verify`), lint (`lintRelease`: 0 errors, 0 warnings), JVM unit tests (47/47 pass), CI on every push (`.github/workflows/ci.yml`).
 
 Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ known library behaviour (documented)
 
@@ -94,12 +94,25 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 | 8.6 | No continuous animations | 🔎 | Only gesture-driven springs; no `infiniteRepeatable`; collectors use `collectAsStateWithLifecycle` / `WhileSubscribed(5 s)` so work stops when backgrounded |
 | 8.7 | Midnight rollover in-app | 🔎 | One suspended `delay()` until midnight + refresh on `onResume` — no polling |
 
+## 10. Backup import (hostile input)
+
+| # | Rule | Status | Evidence |
+|---|------|--------|----------|
+| 10.1 | File chosen by the user via SAF; no storage permission | 🔎 | `CreateDocument` / `OpenDocument` contracts in `MainActivity` |
+| 10.2 | No path traversal (zip slip) | 🔎 | Only `tasks.json`, `history.json`, `images/<uuid>.jpg` (strict regex) are read; entries are staged under random names in a private cache dir and never extracted by name. Instrumented test `hostileEntries_areNeverExtracted` |
+| 10.3 | Zip-bomb / resource caps | 🔎 | ≤ 5,016 entries, JSON ≤ 16 MB, image ≤ 12 MB, total ≤ 512 MB inflated (counted while streaming), ≤ 5,000 tasks, ≤ 100,000 history rows |
+| 10.4 | Images never trusted | 🔎 | Bounded decode and JPEG re-encode under new UUIDs (metadata dropped); undecodable files are discarded |
+| 10.5 | Values validated | 🔎 | `BackupSanitizer`: text re-sanitised & capped, dates 1970–2199 ISO 8601 only, enums fall back, ranges clamped, unknown icon keys dropped, history must reference an imported task (unit-tested) |
+| 10.6 | Atomic | 🔎 | Single Room transaction; on failure, newly written images are deleted; old photos deleted only after a successful *replace* commit |
+| 10.7 | Format check | 🔎 | `format = "taskdeck-backup"`, `version ∈ [1, 1]`; anything else is rejected |
+
 ## 9. Residual risks / notes
 
 - The widget's full-bleed photo layout should be checked on a real launcher at several sizes (see `RUNBOOK.md` §6).
 - On-device behaviour (widget rendering on specific launchers, Photo Picker on API 26–29 via the
   Play-services backport) was not exercised in this build environment (no emulator/KVM available).
   Run the instrumented tests and the manual checklist in `RUNBOOK.md` on a real device.
+- Exported backups are plain ZIP files (not encrypted); the user is told so in `PRIVACY.md`.
 - Data at rest relies on Android file-based encryption (default on all supported devices); the Room
   database itself is not additionally encrypted.
 - **Keep the release keystore safe.** Losing it means future updates cannot be installed over the

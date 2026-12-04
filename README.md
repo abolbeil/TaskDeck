@@ -35,6 +35,8 @@ installed app.
 - Calendar view to inspect any day, add tasks on it, or reschedule.
 - Widget: full-bleed photo, section chip, round ◀ ▶ buttons centred on the edges, `1 / 4` indicator,
   round ✓ complete button. (Android widgets can't receive swipes, so navigation uses buttons.)
+- **Backup**: menu ⋮ → *Export backup* / *Import backup* (ZIP you store anywhere; merge or replace).
+- English and **Arabic** (right-to-left), per-app language on Android 13+; TalkBack support.
 - Material You colours, light/dark, edge-to-edge, phone / foldable / tablet layouts.
 
 ## Stack
@@ -44,17 +46,19 @@ AGP 8.13 · compileSdk/targetSdk 36 · minSdk 26.
 ## Docs
 - [RUNBOOK.md](RUNBOOK.md) — build, sign, test, profile.
 - [SECURITY_PERFORMANCE_AUDIT.md](SECURITY_PERFORMANCE_AUDIT.md) — security & resource audit checklist.
+- [STANDARDS_COMPLIANCE.md](STANDARDS_COMPLIANCE.md) — ISO/IEC 25010, WCAG 2.2 / EN 301 549, OWASP MASVS / ADA MASA, ISO/IEC 29147 mapping.
+- [SECURITY.md](SECURITY.md) · [PRIVACY.md](PRIVACY.md) · [CHANGELOG.md](CHANGELOG.md)
 
 ## Layout
 ```
 app/src/main/java/com/visualtasks/deck/
   domain/   RecurrenceType, TimeBucket (+filter), RecurrenceCalculator, TaskInputSanitizer, TaskVisual
   data/     TaskEntity, CompletionHistoryEntity, TaskDao, AppDatabase, TaskRepository,
-            ImageStorageManager, WidgetStateStore, AppGraph
+            ImageStorageManager, TaskBackupManager, WidgetStateStore, AppGraph
   ui/       MainActivity, TaskViewModel, TaskUiState, HomeDeckScreen, TaskCardItem,
             AddEditTaskSheet, CalendarScheduleScreen, Theme
   widget/   TaskCardWidget, TaskCardWidgetReceiver, WidgetActionCallbacks, WidgetRefresher
   work/     DailyRolloverWorker
-app/src/test/         RecurrenceCalculatorTest, TimeBucketFilterTest, TaskInputSanitizerTest
-app/src/androidTest/  TaskDaoTest, MigrationTest
+app/src/test/         RecurrenceCalculatorTest, TimeBucketFilterTest, TaskInputSanitizerTest, BackupSanitizerTest
+app/src/androidTest/  TaskDaoTest, MigrationTest, TaskBackupManagerTest, AddEditTaskSheetTest
 ```
