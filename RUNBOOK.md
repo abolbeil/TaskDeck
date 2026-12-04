@@ -140,3 +140,38 @@ Android Studio Profiler: **View ▸ Tool Windows ▸ Profiler**, attach to `com.
 4. ✓ completes the visible task; the app's deck updates; recurring tasks move to the next date.
 5. Hammer ✓ rapidly — only one completion is recorded per visible card.
 6. Empty timeframe shows the empty state with no controls.
+
+## 7. Publishing an update (GitHub Release → Obtainium)
+
+Users who track the repo in Obtainium get every GitHub Release automatically. Data is preserved
+as long as the update keeps the same `applicationId`, is signed with **the same keystore**, and has
+a **higher `versionCode`**. If the Room schema changes, add a migration (schemas are exported to
+`app/schemas/`).
+
+1. In `app/build.gradle.kts` raise `versionCode` (e.g. 1 → 2) and set `versionName` (e.g. `1.1.0`).
+2. Build and test with `keystore.properties` present:
+
+```bash
+./gradlew testDebugUnitTest lintRelease assembleRelease
+```
+
+3. Copy the signed APK under the exact name the release workflow expects:
+
+```bash
+cp app/build/outputs/apk/release/app-release.apk releases/TaskDeck-1.1.0.apk
+```
+
+4. Commit and push:
+
+```bash
+git add -A && git commit -m "Release 1.1.0" && git push
+```
+
+5. Tag the version; pushing the tag runs `.github/workflows/release.yml`, which checks the APK's
+   `versionName` matches the tag and publishes the GitHub Release with the APK attached:
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```
+
+Within a few hours (or on a manual refresh) Obtainium users see the update.

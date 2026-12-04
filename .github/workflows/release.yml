@@ -1,0 +1,55 @@
+# Publishes a GitHub Release for every version tag (v1.0.0, v1.1.0, ...).
+# The signed APK is built locally (the signing key never leaves your machine) and
+# committed as releases/TaskDeck-<version>.apk; this workflow attaches it to the Release
+# so Obtainium (and anyone else) can pick up updates automatically.
+name: Publish release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Locate APK for this tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          APK="releases/TaskDeck-${VERSION}.apk"
+          if [ ! -f "$APK" ]; then
+            echo "::error::Expected $APK in the tagged commit"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+
+      - name: Check APK version matches tag
+        run: |
+          AAPT2=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 2>/dev/null | sort -V | tail -1)
+          if [ -z "$AAPT2" ]; then
+            echo "::warning::aapt2 not found; skipping version check"
+            exit 0
+          fi
+          BADGING=$("$AAPT2" dump badging "$APK" | head -1)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionName='${VERSION}'" || {
+            echo "::error::APK versionName does not match tag ${GITHUB_REF_NAME}"
+            exit 1
+          }
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$APK" \
+              --title "TaskDeck $VERSION" \
+              --generate-notes
+          fi
