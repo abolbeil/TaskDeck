@@ -12,6 +12,7 @@ import java.time.temporal.WeekFields
 enum class TimeBucket(val storageKey: String) {
     OVERDUE("overdue"),
     TODAY("today"),
+    TOMORROW("tomorrow"),
     THIS_WEEK("week"),
     THIS_MONTH("month"),
     NEXT_MONTH("next_month"),
@@ -23,7 +24,7 @@ enum class TimeBucket(val storageKey: String) {
 
     companion object {
         /** Widget cycle starts at Today and ends with Overdue. */
-        val WIDGET_CYCLE: List<TimeBucket> = listOf(TODAY, THIS_WEEK, THIS_MONTH, NEXT_MONTH, LATER, OVERDUE)
+        val WIDGET_CYCLE: List<TimeBucket> = listOf(TODAY, TOMORROW, THIS_WEEK, THIS_MONTH, NEXT_MONTH, LATER, OVERDUE)
 
         fun fromStorageKey(key: String?): TimeBucket =
             entries.firstOrNull { it.storageKey == key } ?: TODAY
@@ -50,6 +51,7 @@ interface Schedulable {
  *
  * - OVERDUE: due < today.
  * - TODAY: due today + overdue (due < today), overdue items are badged in the UI.
+ * - TOMORROW: due == today + 1.
  * - THIS_WEEK: today <= due <= last day of the current locale week (no overdue).
  * - THIS_MONTH: YearMonth(due) == YearMonth(today).
  * - NEXT_MONTH: YearMonth(due) == YearMonth(today) + 1.
@@ -75,6 +77,7 @@ object TimeBucketFilter {
         return when (bucket) {
             TimeBucket.OVERDUE -> due.isBefore(today)
             TimeBucket.TODAY -> !due.isAfter(today)
+            TimeBucket.TOMORROW -> due == today.plusDays(1)
             TimeBucket.THIS_WEEK -> !due.isBefore(today) && !due.isAfter(endOfWeek(today, weekFields))
             TimeBucket.THIS_MONTH -> YearMonth.from(due) == thisMonth
             TimeBucket.NEXT_MONTH -> YearMonth.from(due) == thisMonth.plusMonths(1)

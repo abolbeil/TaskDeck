@@ -4,6 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -70,6 +71,21 @@ class WidgetStateStore(context: Context) {
         dataStore.edit { it[APP_BUCKET] = bucket.storageKey }
     }
 
+    /** Raw appearance keys; the UI layer maps (and validates) them into theme enums. */
+    data class AppearanceKeys(val mode: String?, val palette: String?, val pureBlack: Boolean)
+
+    val appearance: Flow<AppearanceKeys> = dataStore.data
+        .map { AppearanceKeys(it[THEME_MODE], it[THEME_PALETTE], it[THEME_PURE_BLACK] ?: false) }
+        .distinctUntilChanged()
+
+    suspend fun setAppearance(mode: String, palette: String, pureBlack: Boolean) {
+        dataStore.edit {
+            it[THEME_MODE] = mode
+            it[THEME_PALETTE] = palette
+            it[THEME_PURE_BLACK] = pureBlack
+        }
+    }
+
     private fun readState(prefs: Preferences, appWidgetId: Int): WidgetState {
         if (!isValidId(appWidgetId)) return WidgetState()
         return WidgetState(
@@ -81,6 +97,9 @@ class WidgetStateStore(context: Context) {
     companion object {
         private const val WIDGET_PREFIX = "widget_"
         private val APP_BUCKET = stringPreferencesKey("app_selected_bucket")
+        private val THEME_MODE = stringPreferencesKey("theme_mode")
+        private val THEME_PALETTE = stringPreferencesKey("theme_palette")
+        private val THEME_PURE_BLACK = booleanPreferencesKey("theme_pure_black")
         private fun bucketKey(id: Int) = stringPreferencesKey("${WIDGET_PREFIX}bucket_$id")
         private fun indexKey(id: Int) = intPreferencesKey("${WIDGET_PREFIX}index_$id")
         fun isValidId(appWidgetId: Int) = appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0

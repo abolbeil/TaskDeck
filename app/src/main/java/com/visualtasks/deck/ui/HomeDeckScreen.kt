@@ -34,7 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -58,6 +58,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.visualtasks.deck.R
 import com.visualtasks.deck.domain.IconPreset
 import com.visualtasks.deck.domain.TimeBucket
@@ -84,6 +88,8 @@ fun HomeDeckScreen(
     onAddTask: () -> Unit,
     actions: DeckActions,
     modifier: Modifier = Modifier,
+    /** Space kept free at the bottom so a floating "Add task" button never covers the actions. */
+    fabClearance: Dp = 0.dp,
 ) {
     Column(modifier.fillMaxSize()) {
         BucketTabs(state = state, onSelectBucket = onSelectBucket)
@@ -94,7 +100,7 @@ fun HomeDeckScreen(
             state.cards.isEmpty() -> EmptyDeck(bucket = state.selectedBucket, onAddTask = onAddTask)
             // Re-key per section so each one starts at its first card.
             else -> key(state.selectedBucket) {
-                CardDeck(bucket = state.selectedBucket, today = state.today, cards = state.cards, actions = actions)
+                CardDeck(bucket = state.selectedBucket, today = state.today, cards = state.cards, actions = actions, fabClearance = fabClearance)
             }
         }
     }
@@ -146,6 +152,7 @@ private fun CardDeck(
     today: LocalDate,
     cards: List<TaskCardModel>,
     actions: DeckActions,
+    fabClearance: Dp,
 ) {
     val pagerState = rememberPagerState(pageCount = { cards.size })
     val view = LocalView.current
@@ -203,9 +210,10 @@ private fun CardDeck(
         Spacer(Modifier.height(8.dp))
 
         if (current != null) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            FlowRow(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                itemVerticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
@@ -253,6 +261,7 @@ private fun CardDeck(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
         )
+        Spacer(Modifier.height(fabClearance))
     }
 
     val rescheduleTarget = cards.firstOrNull { it.id == rescheduleTaskId }
@@ -301,9 +310,16 @@ private fun MoreMenu(
     onArchive: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
+    val moreDescription = stringResource(R.string.action_more)
     Box {
-        FilledTonalIconButton(onClick = { expanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+        FilledTonalButton(
+            onClick = { expanded = true },
+            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            modifier = Modifier.semantics { contentDescription = moreDescription },
+        ) {
+            Icon(Icons.Filled.MoreVert, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_more_short))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (!isDueToday && !card.isOverdue) {

@@ -142,7 +142,8 @@ class TimeBucketFilterTest {
         TimeBucket.entries.forEach { assertEquals(it, TimeBucket.fromStorageKey(it.storageKey)) }
         assertEquals(TimeBucket.TODAY, TimeBucket.fromStorageKey("garbage"))
         assertEquals(TimeBucket.TODAY, TimeBucket.fromStorageKey(null))
-        assertEquals(TimeBucket.THIS_WEEK, TimeBucket.TODAY.nextForWidget())
+        assertEquals(TimeBucket.TOMORROW, TimeBucket.TODAY.nextForWidget())
+        assertEquals(TimeBucket.THIS_WEEK, TimeBucket.TOMORROW.nextForWidget())
         assertEquals(TimeBucket.LATER, TimeBucket.NEXT_MONTH.nextForWidget())
         assertEquals(TimeBucket.OVERDUE, TimeBucket.LATER.nextForWidget())
         assertEquals(TimeBucket.TODAY, TimeBucket.OVERDUE.nextForWidget())
@@ -184,6 +185,13 @@ class TimeBucketFilterTest {
         val today = d(2025, 12, 20)
         val tasks = listOf(T(1, d(2026, 1, 31)), T(2, d(2026, 2, 1)))
         assertEquals(listOf(2L), ids(tasks, TimeBucket.LATER, today))
+    }
+
+    @Test
+    fun tomorrow_onlyNextDay_evenAcrossMonthAndYearEnd() {
+        val today = d(2025, 12, 31)
+        val tasks = listOf(T(1, today), T(2, d(2026, 1, 1)), T(3, d(2026, 1, 2)), T(4, d(2026, 1, 1), isCompleted = true))
+        assertEquals(listOf(2L), ids(tasks, TimeBucket.TOMORROW, today))
     }
 
     @Test

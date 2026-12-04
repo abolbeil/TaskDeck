@@ -1,6 +1,16 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](https://semver.org/).
 
+## [1.3.0] — 2026-12-04
+### Added
+- **Tomorrow** section next to Today (also in the widget's section cycle).
+- **Themes** (menu ⋮ → Theme): System / Light / Dark, seven colour palettes (wallpaper colours on
+  Android 12+, Teal, Ocean, Sunset, Lavender, Rose, Graphite) and a pure-black dark mode.
+### Fixed
+- The floating *Add task* button no longer covers the card actions.
+- The ⋮ button under a card is now labelled **More** (move to today, reschedule, skip, archive).
+  Action buttons wrap onto a second line on narrow screens.
+
 ## [1.2.0] — 2026-12-04
 ### Added
 - **Arabic** translation and full **right-to-left** support (mirrored arrows, localised digits,
