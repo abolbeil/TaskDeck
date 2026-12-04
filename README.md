@@ -4,8 +4,22 @@ Offline-first Android app for visual, calendar-scheduled task cards — gas cyli
 bills, rent, groceries, car service, medicine — with a swipeable deck, a calendar, recurring tasks
 and a resizable home-screen widget. No internet permission; all data stays on the device.
 
-**Download:** [`releases/TaskDeck-1.0.0.apk`](releases/TaskDeck-1.0.0.apk) (signed release, Android 8.0+).
-On your phone open the file on GitHub ▸ *View raw* / download ▸ open it ▸ allow *Install unknown apps*.
+## Install (Android 8.0+)
+
+**Latest version:** <https://github.com/abolbeil/TaskDeck/releases/latest> → tap the `TaskDeck-x.y.z.apk`
+asset → open it → allow *Install unknown apps* if asked.
+
+### Automatic updates with Obtainium
+TaskDeck has no internet permission, so it never checks for updates itself. To get updates automatically:
+
+1. Install **Obtainium** (free, open source) from <https://github.com/ImranR98/Obtainium/releases>
+   or from F-Droid.
+2. In Obtainium tap **Add App**, paste `https://github.com/abolbeil/TaskDeck`, tap **Add**.
+3. Obtainium now tracks TaskDeck's GitHub Releases, notifies you of new versions and installs
+   them in one tap. Updates install over the existing app, so **your tasks and photos are kept**.
+
+If you already installed TaskDeck manually, add it to Obtainium the same way; it recognises the
+installed app.
 
 ## Features
 - Task cards with title, note, built-in icon or your own photo (Photo Picker), due date and repeat rule
