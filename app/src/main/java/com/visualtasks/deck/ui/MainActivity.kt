@@ -1,6 +1,24 @@
 package com.visualtasks.deck.ui
 
 import android.os.Bundle
+import com.visualtasks.deck.data.TaskBackupManager
+import com.visualtasks.deck.BuildConfig
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -43,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -92,6 +111,20 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val backupBusy by viewModel.backupBusy.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
+    var pendingImport by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var confirmReplace by rememberSaveable { mutableStateOf<Uri?>(null) }
+    var showAbout by rememberSaveable { mutableStateOf(false) }
+
+    // Storage Access Framework: the user picks the file; no storage permission is needed.
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(TaskBackupManager.MIME_TYPE),
+    ) { uri -> uri?.let(viewModel::exportBackup) }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        pendingImport = uri
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -156,6 +189,9 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                         if (result == SnackbarResult.ActionPerformed) viewModel.undoReschedule(event)
                     }
                     is UiEvent.Message -> snackbarHostState.showSnackbar(context.getString(event.messageRes))
+                    is UiEvent.Counted -> snackbarHostState.showSnackbar(
+                        resources.getQuantityString(event.pluralRes, event.count, event.count),
+                    )
                 }
             }
         }
@@ -175,7 +211,7 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                 onComplete = viewModel::complete,
                 onEdit = { viewModel.openEditTask(it.id) },
                 onMoveToToday = viewModel::moveToToday,
-                onReschedule = { card, date -> viewModel.reschedule(card.id, date, card.dueDate) },
+                onReschedule = { card, date -> viewModel.reschedule(card.id, date) },
                 onSkip = viewModel::skip,
                 onArchive = viewModel::archive,
                 onRestore = viewModel::restore,
@@ -205,7 +241,50 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
 
         Scaffold(
             topBar = {
-                CenterAlignedTopAppBar(title = { Text(stringResource(R.string.app_name)) })
+                Column {
+                    CenterAlignedTopAppBar(
+                        title = { Text(stringResource(R.string.app_name)) },
+                        actions = {
+                            Box {
+                                IconButton(onClick = { menuOpen = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_export)) },
+                                        enabled = !backupBusy,
+                                        onClick = {
+                                            menuOpen = false
+                                            exportLauncher.launch("TaskDeck-backup-${LocalDate.now()}.zip")
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_import)) },
+                                        enabled = !backupBusy,
+                                        onClick = {
+                                            menuOpen = false
+                                            importLauncher.launch(arrayOf(TaskBackupManager.MIME_TYPE, "application/octet-stream"))
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_about)) },
+                                        onClick = {
+                                            menuOpen = false
+                                            showAbout = true
+                                        },
+                                    )
+                                }
+                            }
+                        },
+                    )
+                    if (backupBusy) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics { contentDescription = context.getString(R.string.backup_working) },
+                        )
+                    }
+                }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
@@ -253,6 +332,60 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                 }
             }
         }
+    }
+
+    pendingImport?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingImport = null },
+            title = { Text(stringResource(R.string.import_mode_title)) },
+            text = { Text(stringResource(R.string.import_mode_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingImport = null
+                    viewModel.importBackup(uri, TaskBackupManager.ImportMode.MERGE)
+                }) { Text(stringResource(R.string.import_merge)) }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { pendingImport = null }) { Text(stringResource(R.string.action_cancel)) }
+                    TextButton(onClick = {
+                        pendingImport = null
+                        confirmReplace = uri
+                    }) { Text(stringResource(R.string.import_replace)) }
+                }
+            },
+        )
+    }
+    confirmReplace?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { confirmReplace = null },
+            title = { Text(stringResource(R.string.import_replace_confirm_title)) },
+            text = { Text(stringResource(R.string.import_replace_confirm_body)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReplace = null
+                    viewModel.importBackup(uri, TaskBackupManager.ImportMode.REPLACE)
+                }) { Text(stringResource(R.string.import_replace), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReplace = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text(stringResource(R.string.about_title)) },
+            text = {
+                Text(
+                    text = stringResource(R.string.about_body, BuildConfig.VERSION_NAME),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showAbout = false }) { Text(stringResource(R.string.action_close)) }
+            },
+        )
     }
 
     editor?.let { request ->

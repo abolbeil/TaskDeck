@@ -214,6 +214,23 @@ class TaskDaoTest {
     }
 
     @Test
+    fun rescheduleUndo_restoresDueAnchorAndArchiveState() = runTest {
+        // Month-end anchored task, archived: undo must bring back day-31 anchor and archive flag.
+        val due = LocalDate.of(2025, 1, 31)
+        val id = dao.insert(task("Rent", due, RecurrenceType.MONTHLY))
+        dao.setArchived(id, archived = true, archivedAt = now, now = now)
+        val snapshot = dao.rescheduleWithSnapshot(id, LocalDate.of(2025, 2, 10), now)!!
+        assertEquals(10, dao.getById(id)!!.anchorDay)
+        assertFalse(dao.getById(id)!!.isArchived)
+        assertEquals(1, dao.restoreSchedule(snapshot.taskId, snapshot.dueEpochDay, snapshot.anchorDay, snapshot.isArchived, snapshot.archivedAt, now))
+        val restored = dao.getById(id)!!
+        assertEquals(due, restored.dueDate)
+        assertEquals(31, restored.anchorDay)
+        assertTrue(restored.isArchived)
+        assertEquals(now, restored.archivedAtMillis)
+    }
+
+    @Test
     fun skipOccurrence_advancesWithoutHistory_andCanBeUndone() = runTest {
         val today = LocalDate.of(2025, 3, 12)
         val due = today.minusDays(3)

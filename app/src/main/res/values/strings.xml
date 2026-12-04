@@ -93,6 +93,15 @@
     <string name="empty_body">No tasks left in %1$s.</string>
     <string name="swipe_up_hint">Swipe up or tap Complete</string>
     <string name="card_index">%1$d / %2$d</string>
+    <string name="char_counter">%1$d / %2$d</string>
+    <string name="number">%1$d</string>
+    <string name="chip_label">%1$s ▾</string>
+    <string name="chip_label_with_index">%1$s · %2$d/%3$d ▾</string>
+    <string name="recurrence_tag">↻ %1$s</string>
+    <string name="overdue_badge">⚠ %1$s</string>
+    <string name="label_separator">%1$s · %2$s</string>
+    <string name="cd_calendar_day">%1$s, %2$s</string>
+    <string name="cd_calendar_today">Today</string>
 
     <string name="sheet_new_task">New task</string>
     <string name="sheet_edit_task">Edit task</string>
@@ -114,4 +123,40 @@
     <string name="widget_empty">Nothing left here 🎉</string>
     <string name="cd_task_photo">Task photo</string>
     <string name="cd_task_icon">Task icon</string>
+
+    <!-- Backup -->
+    <string name="action_export">Export backup</string>
+    <string name="action_import">Import backup</string>
+    <string name="action_about">About &amp; privacy</string>
+    <string name="import_mode_title">Import backup</string>
+    <string name="import_mode_body">Add the backup\'s tasks to the tasks on this device, or replace everything on this device with the backup?</string>
+    <string name="import_merge">Add to existing</string>
+    <string name="import_replace">Replace all</string>
+    <string name="import_replace_confirm_title">Replace all tasks?</string>
+    <string name="import_replace_confirm_body">All tasks, photos and history on this device will be deleted and replaced by the backup. This can\'t be undone.</string>
+    <string name="import_invalid">This file isn\'t a valid TaskDeck backup</string>
+    <string name="export_failed">Couldn\'t save the backup</string>
+    <string name="backup_working">Working on your backup…</string>
+    <plurals name="export_done">
+        <item quantity="one">Backup saved · %1$d task</item>
+        <item quantity="other">Backup saved · %1$d tasks</item>
+    </plurals>
+    <plurals name="import_done">
+        <item quantity="one">Imported %1$d task</item>
+        <item quantity="other">Imported %1$d tasks</item>
+    </plurals>
+
+    <!-- Accessibility -->
+    <plurals name="cd_tasks_due">
+        <item quantity="one">%1$d task due</item>
+        <item quantity="other">%1$d tasks due</item>
+    </plurals>
+    <plurals name="cd_tasks_done">
+        <item quantity="one">%1$d completed</item>
+        <item quantity="other">%1$d completed</item>
+    </plurals>
+
+    <!-- About -->
+    <string name="about_title">About TaskDeck</string>
+    <string name="about_body">Version %1$s\n\nTaskDeck works completely offline. It has no internet permission, no accounts, no ads and no analytics. Your tasks, photos and history are stored only on this device and are never uploaded. Device backup is turned off, so use Export backup to keep a copy.\n\nTaskDeck is a reminder tool, not a medical device: always follow the instructions of your doctor or pharmacist for medicines.\n\nSecurity issues: please report them as described in SECURITY.md in the project repository.</string>
 </resources>

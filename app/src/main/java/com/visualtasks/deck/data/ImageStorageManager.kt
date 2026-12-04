@@ -86,6 +86,32 @@ class ImageStorageManager(context: Context) {
         }
     }
 
+    /**
+     * Imports an image file extracted from a backup. The file is never trusted or kept: it is
+     * decoded with bounds (≤ [MAX_CARD_PX]) and re-encoded under fresh UUID names, exactly like a
+     * Photo Picker import. Returns null if the file is not a decodable image.
+     */
+    suspend fun importFromFile(file: File): StoredImage? = withContext(Dispatchers.IO) {
+        val full = decodeFileBounded(file, MAX_CARD_PX, Bitmap.Config.ARGB_8888) ?: return@withContext null
+        val imageName = newFileName()
+        val thumbName = newFileName()
+        try {
+            writeJpeg(full, imageName, CARD_JPEG_QUALITY)
+            val thumb = scaleToFit(full, MAX_THUMB_PX)
+            try {
+                writeJpeg(thumb, thumbName, THUMB_JPEG_QUALITY)
+            } finally {
+                if (thumb !== full) thumb.recycle()
+            }
+            StoredImage(imageName, thumbName)
+        } catch (_: Exception) {
+            deleteImages(imageName, thumbName)
+            null
+        } finally {
+            full.recycle()
+        }
+    }
+
     /** Downsampled preview of a not-yet-imported picker URI (for the editor sheet). */
     suspend fun decodePreview(uri: Uri, maxPx: Int = PREVIEW_PX): Bitmap? = withContext(Dispatchers.IO) {
         runCatching { decodeBounded(uri, maxPx) }.getOrNull()

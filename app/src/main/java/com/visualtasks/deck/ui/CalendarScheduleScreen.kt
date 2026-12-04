@@ -52,6 +52,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.res.pluralStringResource
 import com.visualtasks.deck.R
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -94,7 +103,9 @@ fun CalendarScheduleScreen(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.action_previous_month))
                 }
                 Text(
-                    text = state.visibleMonth.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale)),
+                    text = state.visibleMonth.format(
+                        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMMyyyy"), locale),
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
@@ -182,9 +193,17 @@ fun CalendarScheduleScreen(
                     },
                     headlineContent = { Text(card.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = {
-                        val recurrence = if (card.recurrence.isRecurring) "  ·  ↻ " + recurrenceLabel(card.recurrence, card.recurrenceInterval) else ""
+                        val recurrence = if (card.recurrence.isRecurring) {
+                            stringResource(R.string.recurrence_tag, recurrenceLabel(card.recurrence, card.recurrenceInterval))
+                        } else {
+                            null
+                        }
+                        val overdue = if (card.isOverdue) stringResource(R.string.overdue) else null
                         Text(
-                            text = (if (card.isOverdue) stringResource(R.string.overdue) else "") + recurrence,
+                            text = when {
+                                overdue != null && recurrence != null -> stringResource(R.string.label_separator, overdue, recurrence)
+                                else -> overdue ?: recurrence ?: ""
+                            },
                             color = if (card.isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -260,12 +279,26 @@ private fun DayCell(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    // One spoken label per cell: "Tuesday, 4 March 2025, today, 2 tasks due, 1 task done".
+    val parts = buildList {
+        add(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)))
+        if (isToday) add(stringResource(R.string.cd_calendar_today))
+        if (taskCount > 0) add(pluralStringResource(R.plurals.cd_tasks_due, taskCount, taskCount))
+        if (doneCount > 0) add(pluralStringResource(R.plurals.cd_tasks_done, doneCount, doneCount))
+    }
+    val description = parts.reduce { acc, s -> stringResource(R.string.cd_calendar_day, acc, s) }
     Box(
         modifier = modifier
-            .height(52.dp)
+            .heightIn(min = 52.dp)
             .padding(2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .selectable(selected = isSelected, role = Role.Button, onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = description
+                selected = isSelected
+                role = Role.Button
+                onClick { onClick(); true }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Surface(
@@ -279,7 +312,7 @@ private fun DayCell(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
-                    text = date.dayOfMonth.toString(),
+                    text = stringResource(R.string.number, date.dayOfMonth),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
                     color = when {

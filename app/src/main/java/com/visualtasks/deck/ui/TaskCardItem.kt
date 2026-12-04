@@ -39,6 +39,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -67,6 +70,7 @@ fun TaskCardItem(
     val thresholdPx = with(density) { 120.dp.toPx() }
     val offsetY = remember(card.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val completeLabel = stringResource(R.string.action_complete)
 
     ElevatedCard(
         onClick = onClick,
@@ -75,6 +79,17 @@ fun TaskCardItem(
             .graphicsLayer {
                 translationY = offsetY.value
                 alpha = 1f - (-offsetY.value / (thresholdPx * 2.5f)).coerceIn(0f, 0.6f)
+            }
+            // Screen-reader / switch-access alternative to the swipe gesture (WCAG 2.5.1, 2.5.7).
+            .semantics {
+                if (swipeEnabled) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(completeLabel) {
+                            onSwipeUpComplete()
+                            true
+                        },
+                    )
+                }
             }
             .pointerInput(card.id, swipeEnabled) {
                 if (!swipeEnabled) return@pointerInput
@@ -133,7 +148,7 @@ fun TaskCardItem(
                 ) {
                     if (card.isArchived) Tag(text = stringResource(R.string.bucket_archived)) else DueBadge(card.daysFromToday)
                     if (card.recurrence != RecurrenceType.NONE) {
-                        Tag(text = "↻ " + recurrenceLabel(card.recurrence, card.recurrenceInterval))
+                        Tag(text = stringResource(R.string.recurrence_tag, recurrenceLabel(card.recurrence, card.recurrenceInterval)))
                     }
                 }
             }
@@ -196,7 +211,7 @@ fun DueBadge(daysFromToday: Long) {
         contentColor = if (overdue) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
     ) {
         Text(
-            text = if (overdue) "⚠ $text" else text,
+            text = if (overdue) stringResource(R.string.overdue_badge, text) else text,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
         )

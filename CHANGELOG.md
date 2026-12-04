@@ -1,0 +1,30 @@
+# Changelog
+All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](https://semver.org/).
+
+## [1.2.0] — 2026-12-04
+### Added
+- **Arabic** translation and full **right-to-left** support (mirrored arrows, localised digits,
+  Arabic plural rules); per-app language selection on Android 13+.
+- **Export / Import backup** (menu ⋮): portable ZIP with JSON (ISO 8601 dates) and photos;
+  merge or replace (with confirmation). Hardened against malicious files.
+- **About & privacy** screen; `PRIVACY.md`, `SECURITY.md`, `STANDARDS_COMPLIANCE.md`.
+- Accessibility: TalkBack "Complete" action on cards, spoken calendar day summaries,
+  48 dp widget touch targets.
+- CI workflow (unit tests, lint, build, INTERNET-permission check, emulator tests on API 26 & 34).
+- Compose UI test for the editor's discard protection; backup and undo tests.
+### Fixed
+- Undo after *Reschedule* / *Move to today* now restores the original month-end anchor and
+  archived state, not just the date. Calendar reschedules can now be undone too.
+### Changed
+- Small (2×2) widget: title row with a large "next" button (navigation wraps around).
+
+## [1.1.0]
+### Added
+- Overdue, Later and Archived sections; archive / restore / skip / move-to-today.
+- Completed occurrences shown greyed out in the calendar.
+- Full-bleed widget photo; edge-centred navigation buttons.
+### Fixed
+- Editor no longer loses input on accidental swipe/back.
+
+## [1.0.0]
+- Initial release.

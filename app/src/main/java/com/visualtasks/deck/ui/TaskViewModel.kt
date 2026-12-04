@@ -1,6 +1,7 @@
 package com.visualtasks.deck.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.visualtasks.deck.R
@@ -8,6 +9,7 @@ import com.visualtasks.deck.data.AppGraph
 import com.visualtasks.deck.data.CompletedOccurrence
 import com.visualtasks.deck.data.CompletionResult
 import com.visualtasks.deck.data.SaveResult
+import com.visualtasks.deck.data.TaskBackupManager
 import com.visualtasks.deck.data.TaskDraft
 import com.visualtasks.deck.data.TaskEntity
 import com.visualtasks.deck.domain.IconPreset
@@ -44,6 +46,11 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = AppGraph.repository(application)
     private val prefs = AppGraph.widgetStateStore(application)
+    private val backup = AppGraph.backupManager(application)
+
+    private val _backupBusy = MutableStateFlow(false)
+    /** True while an export/import runs (drives a progress indicator; blocks re-entry). */
+    val backupBusy: StateFlow<Boolean> = _backupBusy.asStateFlow()
 
     private val today = MutableStateFlow(repository.today())
     private val selectedBucket = MutableStateFlow(TimeBucket.TODAY)
@@ -170,18 +177,19 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Reschedules (and un-archives) a card; offers undo for deck actions. */
-    fun reschedule(taskId: Long, date: LocalDate, previousDue: LocalDate? = null) {
+    fun reschedule(taskId: Long, date: LocalDate) {
         viewModelScope.launch {
-            if (repository.reschedule(taskId, date) && previousDue != null && previousDue != date) {
-                eventChannel.send(UiEvent.Rescheduled(taskId, previousDue, date))
+            val snapshot = repository.reschedule(taskId, date) ?: return@launch
+            if (snapshot.dueEpochDay != date.toEpochDay() || snapshot.isArchived) {
+                eventChannel.send(UiEvent.Rescheduled(snapshot, date))
             }
         }
     }
 
-    fun moveToToday(card: TaskCardModel) = reschedule(card.id, today.value, card.dueDate)
+    fun moveToToday(card: TaskCardModel) = reschedule(card.id, today.value)
 
     fun undoReschedule(event: UiEvent.Rescheduled) {
-        viewModelScope.launch { repository.restoreDue(event.taskId, event.previousDue) }
+        viewModelScope.launch { repository.restoreSchedule(event.snapshot) }
     }
 
     fun archive(card: TaskCardModel) {
@@ -210,6 +218,27 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
 
     fun undoSkip(event: UiEvent.Skipped) {
         viewModelScope.launch { repository.restoreDue(event.taskId, event.previousDue) }
+    }
+
+    fun exportBackup(target: Uri) = runBackup { backup.export(target) }
+
+    fun importBackup(source: Uri, mode: TaskBackupManager.ImportMode) = runBackup { backup.import(source, mode) }
+
+    private fun runBackup(block: suspend () -> TaskBackupManager.Result) {
+        if (!_backupBusy.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                val event = when (val result = block()) {
+                    is TaskBackupManager.Result.Exported -> UiEvent.Counted(R.plurals.export_done, result.taskCount)
+                    is TaskBackupManager.Result.Imported -> UiEvent.Counted(R.plurals.import_done, result.taskCount)
+                    TaskBackupManager.Result.InvalidFile -> UiEvent.Message(R.string.import_invalid)
+                    TaskBackupManager.Result.Failed -> UiEvent.Message(R.string.export_failed)
+                }
+                eventChannel.send(event)
+            } finally {
+                _backupBusy.value = false
+            }
+        }
     }
 
     fun selectCalendarDate(date: LocalDate) {
