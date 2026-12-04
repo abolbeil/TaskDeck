@@ -256,6 +256,7 @@ fun bucketLabel(bucket: TimeBucket): String = stringResource(
         TimeBucket.LATER -> R.string.bucket_later
         TimeBucket.ARCHIVED -> R.string.bucket_archived
         TimeBucket.TODAY -> R.string.bucket_today
+        TimeBucket.TOMORROW -> R.string.bucket_tomorrow
         TimeBucket.THIS_WEEK -> R.string.bucket_week
         TimeBucket.THIS_MONTH -> R.string.bucket_month
         TimeBucket.NEXT_MONTH -> R.string.bucket_next_month

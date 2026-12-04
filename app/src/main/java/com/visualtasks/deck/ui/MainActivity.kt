@@ -1,6 +1,9 @@
 package com.visualtasks.deck.ui
 
 import android.os.Bundle
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
 import com.visualtasks.deck.data.TaskBackupManager
 import com.visualtasks.deck.BuildConfig
 import androidx.compose.ui.semantics.semantics
@@ -79,7 +82,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            TaskDeckTheme {
+            // Render once the stored theme is known (DataStore read takes a few ms), so the
+            // app never flashes the wrong light/dark colours on start.
+            val appearance = viewModel.appearance.collectAsStateWithLifecycle().value ?: return@setContent
+            val dark = when (appearance.mode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // Keep status/navigation bar icons readable when light/dark is forced in the app.
+            LaunchedEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_NAV_SCRIM, DARK_NAV_SCRIM) { dark },
+                )
+            }
+            TaskDeckTheme(settings = appearance) {
                 TaskDeckRoot(viewModel)
             }
         }
@@ -90,6 +108,10 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshToday()
     }
 }
+
+// Same scrims androidx.activity uses for its default edge-to-edge navigation bar.
+private val LIGHT_NAV_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DARK_NAV_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
 private enum class Destination { DECK, CALENDAR }
 
@@ -117,6 +139,8 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
     var pendingImport by rememberSaveable { mutableStateOf<Uri?>(null) }
     var confirmReplace by rememberSaveable { mutableStateOf<Uri?>(null) }
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    var showTheme by rememberSaveable { mutableStateOf(false) }
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
 
     // Storage Access Framework: the user picks the file; no storage permission is needed.
     val exportLauncher = rememberLauncherForActivityResult(
@@ -225,6 +249,9 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                 onAddTask = { viewModel.openNewTask() },
                 actions = deckActions,
                 modifier = m,
+                // The FAB floats over the deck's bottom-right corner except on the expanded
+                // two-pane layout, where it sits over the calendar pane.
+                fabClearance = if (layout == LayoutClass.EXPANDED) 0.dp else 72.dp,
             )
         }
         val calendar: @Composable (Modifier) -> Unit = { m ->
@@ -264,6 +291,13 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                                         onClick = {
                                             menuOpen = false
                                             importLauncher.launch(arrayOf(TaskBackupManager.MIME_TYPE, "application/octet-stream"))
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_theme)) },
+                                        onClick = {
+                                            menuOpen = false
+                                            showTheme = true
                                         },
                                     )
                                     DropdownMenuItem(
@@ -370,6 +404,13 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
             dismissButton = {
                 TextButton(onClick = { confirmReplace = null }) { Text(stringResource(R.string.action_cancel)) }
             },
+        )
+    }
+    if (showTheme) {
+        ThemeDialog(
+            current = appearance ?: AppearanceSettings(),
+            onChange = viewModel::setAppearance,
+            onDismiss = { showTheme = false },
         )
     }
     if (showAbout) {

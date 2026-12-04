@@ -24,7 +24,7 @@ installed app.
 ## Features
 - Task cards with title, note, built-in icon or your own photo (Photo Picker), due date and repeat rule
   (once, daily, weekly, monthly, yearly, every N days).
-- Sections **Overdue** · **Today** (incl. overdue, badged) · **This Week** · **This Month** · **Next Month** ·
+- Sections **Overdue** · **Today** (incl. overdue, badged) · **Tomorrow** · **This Week** · **This Month** · **Next Month** ·
   **Later** (beyond next month) · **Archived**, each with a live count.
 - Overdue cards: complete, move to today, reschedule, skip one occurrence (repeating tasks) or archive.
   Archived cards can be restored or deleted.
@@ -37,7 +37,7 @@ installed app.
   round ✓ complete button. (Android widgets can't receive swipes, so navigation uses buttons.)
 - **Backup**: menu ⋮ → *Export backup* / *Import backup* (ZIP you store anywhere; merge or replace).
 - English and **Arabic** (right-to-left), per-app language on Android 13+; TalkBack support.
-- Material You colours, light/dark, edge-to-edge, phone / foldable / tablet layouts.
+- Themes: system/light/dark, wallpaper colours or 6 palettes, pure-black mode; edge-to-edge, phone / foldable / tablet layouts.
 
 ## Stack
 Kotlin 2.2 · Jetpack Compose (Material 3) · Glance 1.1 · Room 2.8 · DataStore · WorkManager ·

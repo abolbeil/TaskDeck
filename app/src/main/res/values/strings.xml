@@ -8,6 +8,7 @@
     <string name="bucket_later">Later</string>
     <string name="bucket_archived">Archived</string>
     <string name="bucket_today">Today</string>
+    <string name="bucket_tomorrow">Tomorrow</string>
     <string name="bucket_week">This Week</string>
     <string name="bucket_month">This Month</string>
     <string name="bucket_next_month">Next Month</string>
@@ -62,6 +63,7 @@
     <string name="action_next_month">Next month</string>
     <string name="action_change_timeframe">Change timeframe</string>
 
+    <string name="action_more_short">More</string>
     <string name="action_more">More actions</string>
     <string name="action_move_today">Move to today</string>
     <string name="action_skip">Skip this occurrence</string>
@@ -159,4 +161,20 @@
     <!-- About -->
     <string name="about_title">About TaskDeck</string>
     <string name="about_body">Version %1$s\n\nTaskDeck works completely offline. It has no internet permission, no accounts, no ads and no analytics. Your tasks, photos and history are stored only on this device and are never uploaded. Device backup is turned off, so use Export backup to keep a copy.\n\nTaskDeck is a reminder tool, not a medical device: always follow the instructions of your doctor or pharmacist for medicines.\n\nSecurity issues: please report them as described in SECURITY.md in the project repository.</string>
+    <string name="action_theme">Theme</string>
+    <string name="theme_title">Theme</string>
+    <string name="theme_mode">Appearance</string>
+    <string name="theme_mode_system">System default</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="theme_colors">Colours</string>
+    <string name="theme_pure_black">Pure black dark mode</string>
+    <string name="theme_pure_black_hint">Saves battery on OLED screens</string>
+    <string name="palette_dynamic">Wallpaper</string>
+    <string name="palette_teal">Teal</string>
+    <string name="palette_ocean">Ocean</string>
+    <string name="palette_sunset">Sunset</string>
+    <string name="palette_lavender">Lavender</string>
+    <string name="palette_rose">Rose</string>
+    <string name="palette_graphite">Graphite</string>
 </resources>

@@ -116,6 +116,7 @@ class CompleteTaskAction : ActionCallback {
 internal fun TimeBucket.widgetLabelRes(): Int = when (this) {
     TimeBucket.OVERDUE -> com.visualtasks.deck.R.string.bucket_overdue
     TimeBucket.TODAY -> com.visualtasks.deck.R.string.bucket_today_short
+    TimeBucket.TOMORROW -> com.visualtasks.deck.R.string.bucket_tomorrow
     TimeBucket.THIS_WEEK -> com.visualtasks.deck.R.string.bucket_week_short
     TimeBucket.THIS_MONTH -> com.visualtasks.deck.R.string.bucket_month_short
     TimeBucket.NEXT_MONTH -> com.visualtasks.deck.R.string.bucket_next_month_short

@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -47,6 +48,23 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = AppGraph.repository(application)
     private val prefs = AppGraph.widgetStateStore(application)
     private val backup = AppGraph.backupManager(application)
+
+    /** Null until the stored preference has been read (avoids a light/dark flash at start). */
+    val appearance: StateFlow<AppearanceSettings?> = prefs.appearance
+        .map { keys ->
+            AppearanceSettings(
+                mode = ThemeMode.fromStorageKey(keys.mode),
+                palette = ThemePalette.fromStorageKey(keys.palette),
+                pureBlack = keys.pureBlack,
+            )
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setAppearance(settings: AppearanceSettings) {
+        viewModelScope.launch {
+            prefs.setAppearance(settings.mode.storageKey, settings.palette.storageKey, settings.pureBlack)
+        }
+    }
 
     private val _backupBusy = MutableStateFlow(false)
     /** True while an export/import runs (drives a progress indicator; blocks re-entry). */

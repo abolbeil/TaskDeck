@@ -8,6 +8,7 @@
     <string name="bucket_later">لاحقًا</string>
     <string name="bucket_archived">المؤرشفة</string>
     <string name="bucket_today">اليوم</string>
+    <string name="bucket_tomorrow">غدًا</string>
     <string name="bucket_week">هذا الأسبوع</string>
     <string name="bucket_month">هذا الشهر</string>
     <string name="bucket_next_month">الشهر القادم</string>
@@ -69,6 +70,7 @@
     <string name="action_previous_month">الشهر السابق</string>
     <string name="action_next_month">الشهر التالي</string>
     <string name="action_change_timeframe">تغيير القسم</string>
+    <string name="action_more_short">المزيد</string>
     <string name="action_more">إجراءات أخرى</string>
     <string name="action_move_today">نقل إلى اليوم</string>
     <string name="action_skip">تخطي هذه المرة</string>
@@ -178,4 +180,20 @@
 
     <string name="about_title">حول TaskDeck</string>
     <string name="about_body">الإصدار %1$s\n\nيعمل TaskDeck دون اتصال بالكامل. لا يملك إذن الوصول إلى الإنترنت، ولا يتطلب حسابًا، ولا يعرض إعلانات ولا يجمع إحصاءات. تُحفظ مهامك وصورك وسجلك على هذا الجهاز فقط ولا تُرفع أبدًا. النسخ الاحتياطي للجهاز معطّل، لذا استخدم «تصدير نسخة احتياطية» للاحتفاظ بنسخة.\n\nTaskDeck أداة تذكير وليس جهازًا طبيًا: اتبع دائمًا تعليمات طبيبك أو الصيدلي بشأن الأدوية.\n\nللإبلاغ عن ثغرات أمنية: يُرجى اتباع ما ورد في ملف SECURITY.md في مستودع المشروع.</string>
+    <string name="action_theme">المظهر</string>
+    <string name="theme_title">المظهر</string>
+    <string name="theme_mode">الوضع</string>
+    <string name="theme_mode_system">حسب النظام</string>
+    <string name="theme_mode_light">فاتح</string>
+    <string name="theme_mode_dark">داكن</string>
+    <string name="theme_colors">الألوان</string>
+    <string name="theme_pure_black">وضع داكن أسود بالكامل</string>
+    <string name="theme_pure_black_hint">يوفّر البطارية في شاشات OLED</string>
+    <string name="palette_dynamic">خلفية الشاشة</string>
+    <string name="palette_teal">أخضر مزرق</string>
+    <string name="palette_ocean">محيط</string>
+    <string name="palette_sunset">غروب</string>
+    <string name="palette_lavender">خزامى</string>
+    <string name="palette_rose">وردي</string>
+    <string name="palette_graphite">رمادي</string>
 </resources>
