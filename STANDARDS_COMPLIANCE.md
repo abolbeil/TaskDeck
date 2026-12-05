@@ -30,7 +30,7 @@ Version assessed: **1.2.0** (versionCode 3). Last reviewed: 2026-12-04.
 | **Reliability** (faultlessness, availability, fault tolerance, recoverability) | ✅ | Atomic Room transactions; stale-tap guards; non-destructive migrations with `MigrationTest`; atomic image writes; **user backup/restore** for recoverability |
 | **Security** (confidentiality, integrity, non-repudiation, accountability, authenticity, resistance) | ✅ | No INTERNET, backups disabled, hardened IPC, input sanitisation, hostile-archive-safe import, R8 log stripping, v2/v3 signing. See §3 |
 | **Maintainability** (modularity, reusability, analysability, modifiability, testability) | ✅ | Layered `domain` / `data` / `ui` / `widget`; pure-Kotlin domain logic; lint `abortOnError`; CI on every push (`.github/workflows/ci.yml`) |
-| **Flexibility** (formerly *portability*: adaptability, scalability, installability, replaceability) | ✅ | Compact / medium / expanded layouts (phones, foldables, tablets); minSdk 26 → targetSdk 36; installable via GitHub Releases + Obtainium |
+| **Flexibility** (formerly *portability*: adaptability, scalability, installability, replaceability) | ✅ | Compact / medium / expanded layouts (phones, foldables, tablets); minSdk 26 → targetSdk 36; installable via signed GitHub Releases |
 | **Safety** (new in 2023: operational constraint, risk identification, fail safe, hazard warning) | ✅ | Medicine reminders are a use case: the app is **not a medical device**; About shows a hazard note ("follow your doctor or pharmacist") |
 
 ## 2. Accessibility — WCAG 2.2 AA / ISO/IEC 40500 / EN 301 549 (clause 11, software)
@@ -66,7 +66,7 @@ Version assessed: **1.2.0** (versionCode 3). Last reviewed: 2026-12-04.
 | **PLATFORM-2** WebViews | ⬜ | None |
 | **PLATFORM-3** UI data exposure | ✅ | No sensitive data in notifications or clipboard |
 | **CODE-1** up-to-date platform | ✅ | targetSdk 36 |
-| **CODE-2** update mechanism | ✅ | Signed GitHub Releases, same RSA-4096 key; Obtainium for update notifications |
+| **CODE-2** update mechanism | ✅ | Signed GitHub Releases, same RSA-4096 key (updates install over the existing app) |
 | **CODE-3** dependencies | ✅ | Pinned versions catalogue; AndroidX/JetBrains only; no ads/analytics SDKs |
 | **CODE-4** input validation | ✅ | `TaskInputSanitizer`; parameterised SQL; backup import: entry whitelist, zip-slip & zip-bomb caps, image re-encode, value clamping (unit + instrumented tests) |
 | **RESILIENCE-1..4** | 🟡 | R8 obfuscation + repackaging; no root/tamper detection (L2/R only — not required for L1) |

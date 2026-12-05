@@ -1,7 +1,7 @@
 # Publishes a GitHub Release for every version tag (v1.0.0, v1.1.0, ...).
 # The signed APK is built locally (the signing key never leaves your machine) and
 # committed as releases/TaskDeck-<version>.apk; this workflow attaches it to the Release
-# so Obtainium (and anyone else) can pick up updates automatically.
+# so users can download it from the Releases page.
 name: Publish release
 
 on:
