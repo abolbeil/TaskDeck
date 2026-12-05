@@ -132,11 +132,16 @@ class ImageStorageManager(context: Context) {
      * bitmap cache shares it across the widget's size variants, keeping the payload far below the
      * 1 MB binder limit.
      */
-    suspend fun loadWidgetHero(imageName: String?, thumbName: String?): Bitmap? = withContext(Dispatchers.IO) {
+    suspend fun loadWidgetHero(
+        imageName: String?,
+        thumbName: String?,
+        maxPx: Int = MAX_WIDGET_HERO_PX,
+        maxBytes: Int = MAX_WIDGET_HERO_BYTES,
+    ): Bitmap? = withContext(Dispatchers.IO) {
         val file = listOfNotNull(imageName, thumbName).firstNotNullOfOrNull { name -> fileFor(name)?.takeIf { it.exists() } }
             ?: return@withContext null
-        var bmp = decodeFileBounded(file, MAX_WIDGET_HERO_PX, Bitmap.Config.RGB_565) ?: return@withContext null
-        while (bmp.allocationByteCount > MAX_WIDGET_HERO_BYTES && maxOf(bmp.width, bmp.height) > 64) {
+        var bmp = decodeFileBounded(file, maxPx, Bitmap.Config.RGB_565) ?: return@withContext null
+        while (bmp.allocationByteCount > maxBytes && maxOf(bmp.width, bmp.height) > 64) {
             val smaller = scaleToFit(bmp, (maxOf(bmp.width, bmp.height) * 3) / 4)
             if (smaller !== bmp) bmp.recycle()
             bmp = smaller

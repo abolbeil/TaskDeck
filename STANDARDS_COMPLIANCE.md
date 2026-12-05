@@ -44,6 +44,7 @@ Version assessed: **1.2.0** (versionCode 3). Last reviewed: 2026-12-04.
 | 1.4.4 / 1.4.10 Resize & reflow | ✅ | `sp` text, scrollable editor/dialogs; no fixed-height text containers in-app |
 | 2.1.1 Keyboard | ✅ | Compose controls are focusable/clickable; no gesture-only function |
 | 2.5.1 Pointer gestures / 2.5.7 Dragging movements | ✅ | Swipe-to-complete has a **Complete** button and a TalkBack **custom action**; pager has tabs |
+| 2.2.2 Pause, stop, hide | ✅ | Widget auto-play stops on any tap (resumes after 1 min) and is disabled when system animations are turned off |
 | 2.5.8 Target size (minimum) | ✅ | In-app Material components ≥ 48 dp; widget controls in 48 dp touch boxes (44 dp on the 2×2 size) |
 | 3.1.1 / 3.1.2 Language | ✅ | Localised resources (en, ar); per-app language (Android 13+) via generated `LocaleConfig` |
 | 3.3.1 / 3.3.4 Error identification & prevention | ✅ | Title-required error; confirm before discard / delete / replace-all; Undo snackbars |

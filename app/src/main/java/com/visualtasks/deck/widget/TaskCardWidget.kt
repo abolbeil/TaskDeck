@@ -1,6 +1,10 @@
 package com.visualtasks.deck.widget
 
 import android.content.Context
+import com.visualtasks.deck.data.ImageStorageManager
+import androidx.glance.appwidget.AndroidRemoteViews
+import android.widget.RemoteViews
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,6 +76,11 @@ import kotlinx.coroutines.flow.map
  *
  * Android widgets cannot receive swipe gestures, hence explicit navigation buttons.
  *
+ * Auto-play: with more than one card and no recent tap, the widget renders up to [MAX_SLIDES]
+ * complete cards inside a ViewFlipper that the launcher advances every 3 seconds on its own
+ * (zero app wake-ups; flipping stops while the home screen is not visible). Any tap pauses
+ * auto-play on the tapped card; [WidgetAutoPlayResumeWorker] resumes it after a minute.
+ *
  * Data flow: Room (open tasks) + DataStore (this widget's section/index) are combined into a
  * bitmap-free [WidgetSelection] on [Dispatchers.Default]; only when the selection changes is a
  * single bounded RGB_565 hero image (≤ 480 px, ≤ 450 KB) decoded on [Dispatchers.IO].
@@ -87,7 +96,18 @@ class TaskCardWidget : GlanceAppWidget() {
         provideContent {
             val model by modelFlow.collectAsState(initial)
             GlanceTheme {
-                WidgetContent(model)
+                if (model.slides.size > 1) {
+                    // The launcher flips these slides every 3 s by itself (ViewFlipper).
+                    AndroidRemoteViews(
+                        remoteViews = RemoteViews(context.packageName, R.layout.widget_autoplay_flipper),
+                        containerViewId = R.id.widget_autoplay_flipper,
+                        modifier = GlanceModifier.fillMaxSize(),
+                    ) {
+                        model.slides.forEach { WidgetContent(it) }
+                    }
+                } else {
+                    WidgetContent(model)
+                }
             }
         }
     }
@@ -97,19 +117,46 @@ class TaskCardWidget : GlanceAppWidget() {
         val store = AppGraph.widgetStateStore(context)
         val images = AppGraph.imageStorage(context)
         return combine(repository.activeTasks, store.observe(appWidgetId)) { tasks, state ->
-            WidgetSelector.select(tasks, state.bucket, state.index, repository.today())
+            val today = repository.today()
+            val selection = WidgetSelector.select(tasks, state.bucket, state.index, today)
+            // Auto-play unless the user tapped the widget (paused) or turned animations off
+            // in the system accessibility settings.
+            val slides = if (!state.paused && motionAllowed(context)) {
+                WidgetSelector.slides(tasks, state.bucket, state.index, today, MAX_SLIDES)
+            } else {
+                emptyList()
+            }
+            selection to slides
         }
             .flowOn(Dispatchers.Default)
             .distinctUntilChanged()
-            .map { selection ->
-                val card = selection.card
-                val hero = card?.let { images.loadWidgetHero(it.imageName, it.thumbName) }
-                WidgetModel(selection, hero)
+            .map { (selection, slides) ->
+                if (slides.size > 1) {
+                    // Several photos share one RemoteViews update: split a fixed byte budget
+                    // between them so the binder payload stays well under its 1 MB limit.
+                    val photos = slides.count { it.card?.imageName != null || it.card?.thumbName != null }.coerceAtLeast(1)
+                    val perPhoto = SLIDES_BITMAP_BUDGET / photos
+                    val maxPx = minOf(ImageStorageManager.MAX_WIDGET_HERO_PX, kotlin.math.sqrt(perPhoto / 2.0).toInt() * 5 / 4)
+                    val slideModels = slides.map { s ->
+                        WidgetModel(s, s.card?.let { images.loadWidgetHero(it.imageName, it.thumbName, maxPx, perPhoto) })
+                    }
+                    WidgetModel(selection, hero = null, slides = slideModels)
+                } else {
+                    val hero = selection.card?.let { images.loadWidgetHero(it.imageName, it.thumbName) }
+                    WidgetModel(selection, hero)
+                }
             }
             .flowOn(Dispatchers.IO)
     }
 
     companion object {
+        /** Slides per auto-play cycle and the total bitmap bytes they may use together. */
+        const val MAX_SLIDES = 8
+        private const val SLIDES_BITMAP_BUDGET = 720 * 1024
+
+        private fun motionAllowed(context: Context): Boolean =
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
+
         private val SMALL = DpSize(140.dp, 110.dp)
         private val WIDE = DpSize(250.dp, 110.dp)
         private val TALL = DpSize(140.dp, 200.dp)

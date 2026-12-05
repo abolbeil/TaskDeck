@@ -49,7 +49,8 @@ private suspend fun navigate(context: Context, glanceId: GlanceId, parameters: A
         val count = WidgetSelector.tasksFor(repository.getActiveTasks(), state.bucket, repository.today()).size
         if (WidgetActionGuard.matchesShownState(parameters, state, count)) {
             val shown = parameters[WidgetActionKeys.ShownIndex] ?: 0
-            store.update(appWidgetId) { it.copy(index = Math.floorMod(shown + step, count)) }
+            store.update(appWidgetId) { it.copy(index = Math.floorMod(shown + step, count), paused = true) }
+            WidgetAutoPlayResumeWorker.schedule(context)
         }
         TaskCardWidget().update(context, glanceId)
     }
@@ -74,7 +75,8 @@ class CycleTimeframeAction : ActionCallback {
             val current = store.get(appWidgetId)
             // Ignore stale taps that refer to a timeframe the widget no longer shows.
             if (shownBucket == null || shownBucket == current.bucket.storageKey) {
-                store.update(appWidgetId) { WidgetStateStore.WidgetState(bucket = it.bucket.nextForWidget(), index = 0) }
+                store.update(appWidgetId) { WidgetStateStore.WidgetState(bucket = it.bucket.nextForWidget(), index = 0, paused = true) }
+                WidgetAutoPlayResumeWorker.schedule(context)
             }
             TaskCardWidget().update(context, glanceId)
         }
@@ -102,8 +104,9 @@ class CompleteTaskAction : ActionCallback {
                 repository.completeTask(taskId, expectedDueEpochDay = shownDue)
                 val newCount = WidgetSelector.tasksFor(repository.getActiveTasks(), state.bucket, today).size
                 store.update(appWidgetId) {
-                    it.copy(index = if (newCount == 0) 0 else shownIndex.coerceIn(0, newCount - 1))
+                    it.copy(index = if (newCount == 0) 0 else shownIndex.coerceIn(0, newCount - 1), paused = true)
                 }
+                WidgetAutoPlayResumeWorker.schedule(context)
             }
             TaskCardWidget().update(context, glanceId)
         } finally {
@@ -118,6 +121,7 @@ internal fun TimeBucket.widgetLabelRes(): Int = when (this) {
     TimeBucket.TODAY -> com.visualtasks.deck.R.string.bucket_today_short
     TimeBucket.TOMORROW -> com.visualtasks.deck.R.string.bucket_tomorrow
     TimeBucket.THIS_WEEK -> com.visualtasks.deck.R.string.bucket_week_short
+    TimeBucket.NEXT_WEEK -> com.visualtasks.deck.R.string.bucket_next_week
     TimeBucket.THIS_MONTH -> com.visualtasks.deck.R.string.bucket_month_short
     TimeBucket.NEXT_MONTH -> com.visualtasks.deck.R.string.bucket_next_month_short
     TimeBucket.LATER -> com.visualtasks.deck.R.string.bucket_later

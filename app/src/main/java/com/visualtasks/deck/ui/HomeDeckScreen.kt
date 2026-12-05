@@ -62,6 +62,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.font.FontWeight
 import com.visualtasks.deck.R
 import com.visualtasks.deck.domain.IconPreset
 import com.visualtasks.deck.domain.TimeBucket
@@ -157,7 +161,6 @@ private fun CardDeck(
     val pagerState = rememberPagerState(pageCount = { cards.size })
     val view = LocalView.current
     val archivedSection = bucket == TimeBucket.ARCHIVED
-    val current = cards.getOrNull(pagerState.currentPage.coerceIn(0, (cards.size - 1).coerceAtLeast(0)))
 
     var rescheduleTaskId by rememberSaveable { mutableLongStateOf(-1L) }
     var deleteTaskId by rememberSaveable { mutableLongStateOf(-1L) }
@@ -186,6 +189,23 @@ private fun CardDeck(
                         actions.onComplete(card)
                     },
                     swipeEnabled = !archivedSection,
+                    cornerAction = {
+                        CardMenu(
+                            card = card,
+                            archivedSection = archivedSection,
+                            isDueToday = card.dueDate == today,
+                            onComplete = {
+                                view.confirmHaptic()
+                                actions.onComplete(card)
+                            },
+                            onMoveToToday = { actions.onMoveToToday(card) },
+                            onReschedule = { rescheduleTaskId = card.id },
+                            onSkip = { actions.onSkip(card) },
+                            onArchive = { actions.onArchive(card) },
+                            onRestore = { actions.onRestore(card) },
+                            onDelete = { deleteTaskId = card.id },
+                        )
+                    },
                     modifier = Modifier
                         .widthIn(max = 520.dp)
                         .fillMaxSize()
@@ -202,66 +222,30 @@ private fun CardDeck(
             }
         }
 
-        Text(
-            text = stringResource(R.string.card_index, pagerState.currentPage + 1, cards.size),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(8.dp))
-
-        if (current != null) {
-            FlowRow(
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                itemVerticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-            ) {
-                if (archivedSection) {
-                    FilledTonalButton(onClick = { actions.onRestore(current) }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_restore))
-                    }
-                    TextButton(onClick = { deleteTaskId = current.id }) {
-                        Icon(Icons.Filled.Delete, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_delete))
-                    }
-                } else {
-                    Button(onClick = {
-                        view.confirmHaptic()
-                        actions.onComplete(current)
-                    }) {
-                        Icon(Icons.Filled.Check, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.action_complete))
-                    }
-                    if (current.isOverdue) {
-                        FilledTonalButton(onClick = { actions.onMoveToToday(current) }) {
-                            Text(stringResource(R.string.action_move_today))
-                        }
-                    }
-                    MoreMenu(
-                        card = current,
-                        isDueToday = current.dueDate == today,
-                        onMoveToToday = { actions.onMoveToToday(current) },
-                        onReschedule = { rescheduleTaskId = current.id },
-                        onSkip = { actions.onSkip(current) },
-                        onArchive = { actions.onArchive(current) },
-                    )
-                }
-            }
+        // Footer: position + hint on the start side; the end side is left free for the floating
+        // "Add task" button, so nothing is ever hidden under it.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = maxOf(fabClearance, 40.dp))
+                .padding(start = 20.dp, end = if (fabClearance > 0.dp) 88.dp else 20.dp, bottom = 4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.card_index, pagerState.currentPage + 1, cards.size),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                text = stringResource(if (archivedSection) R.string.archived_on_hint else R.string.swipe_up_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                modifier = Modifier.weight(1f),
+            )
         }
-        Text(
-            text = stringResource(if (archivedSection) R.string.archived_on_hint else R.string.swipe_up_hint),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-        )
-        Spacer(Modifier.height(fabClearance))
     }
 
     val rescheduleTarget = cards.firstOrNull { it.id == rescheduleTaskId }
@@ -301,28 +285,47 @@ private fun CardDeck(
 }
 
 @Composable
-private fun MoreMenu(
+private fun CardMenu(
     card: TaskCardModel,
+    archivedSection: Boolean,
     isDueToday: Boolean,
+    onComplete: () -> Unit,
     onMoveToToday: () -> Unit,
     onReschedule: () -> Unit,
     onSkip: () -> Unit,
     onArchive: () -> Unit,
+    onRestore: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val moreDescription = stringResource(R.string.action_more)
     Box {
-        FilledTonalButton(
-            onClick = { expanded = true },
-            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-            modifier = Modifier.semantics { contentDescription = moreDescription },
-        ) {
-            Icon(Icons.Filled.MoreVert, contentDescription = null)
-            Spacer(Modifier.width(4.dp))
-            Text(stringResource(R.string.action_more_short))
+        IconButton(onClick = { expanded = true }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = stringResource(R.string.action_more),
+                modifier = Modifier.size(28.dp),
+            )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            if (!isDueToday && !card.isOverdue) {
+            if (archivedSection) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_restore)) },
+                    leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                    onClick = { expanded = false; onRestore() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { expanded = false; onDelete() },
+                )
+            } else {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_complete), fontWeight = FontWeight.SemiBold) },
+                leadingIcon = { Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                onClick = { expanded = false; onComplete() },
+            )
+            HorizontalDivider()
+            if (!isDueToday) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.action_move_today)) },
                     onClick = { expanded = false; onMoveToToday() },
@@ -343,6 +346,7 @@ private fun MoreMenu(
                 text = { Text(stringResource(R.string.action_archive)) },
                 onClick = { expanded = false; onArchive() },
             )
+            }
         }
     }
 }

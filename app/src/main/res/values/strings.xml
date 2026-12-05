@@ -10,6 +10,7 @@
     <string name="bucket_today">Today</string>
     <string name="bucket_tomorrow">Tomorrow</string>
     <string name="bucket_week">This Week</string>
+    <string name="bucket_next_week">Next Week</string>
     <string name="bucket_month">This Month</string>
     <string name="bucket_next_month">Next Month</string>
     <string name="bucket_today_short">Today</string>
@@ -63,7 +64,6 @@
     <string name="action_next_month">Next month</string>
     <string name="action_change_timeframe">Change timeframe</string>
 
-    <string name="action_more_short">More</string>
     <string name="action_more">More actions</string>
     <string name="action_move_today">Move to today</string>
     <string name="action_skip">Skip this occurrence</string>
@@ -93,7 +93,7 @@
 
     <string name="empty_title">All clear</string>
     <string name="empty_body">No tasks left in %1$s.</string>
-    <string name="swipe_up_hint">Swipe up or tap Complete</string>
+    <string name="swipe_up_hint">Swipe up to complete · ⋮ for more</string>
     <string name="card_index">%1$d / %2$d</string>
     <string name="char_counter">%1$d / %2$d</string>
     <string name="number">%1$d</string>

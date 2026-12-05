@@ -43,8 +43,9 @@ enum class ThemePalette(val storageKey: String, @param:StringRes val labelRes: I
         val available: List<ThemePalette> get() = if (dynamicSupported) entries else entries - DYNAMIC
 
         fun fromStorageKey(key: String?): ThemePalette {
-            val stored = entries.firstOrNull { it.storageKey == key } ?: DYNAMIC
-            return if (stored == DYNAMIC && !dynamicSupported) TEAL else stored
+            // Graphite is the default; wallpaper colours are opt-in (and need Android 12+).
+            val stored = entries.firstOrNull { it.storageKey == key } ?: GRAPHITE
+            return if (stored == DYNAMIC && !dynamicSupported) GRAPHITE else stored
         }
     }
 }

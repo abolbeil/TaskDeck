@@ -10,6 +10,7 @@
     <string name="bucket_today">اليوم</string>
     <string name="bucket_tomorrow">غدًا</string>
     <string name="bucket_week">هذا الأسبوع</string>
+    <string name="bucket_next_week">الأسبوع القادم</string>
     <string name="bucket_month">هذا الشهر</string>
     <string name="bucket_next_month">الشهر القادم</string>
     <string name="bucket_today_short">اليوم</string>
@@ -70,7 +71,6 @@
     <string name="action_previous_month">الشهر السابق</string>
     <string name="action_next_month">الشهر التالي</string>
     <string name="action_change_timeframe">تغيير القسم</string>
-    <string name="action_more_short">المزيد</string>
     <string name="action_more">إجراءات أخرى</string>
     <string name="action_move_today">نقل إلى اليوم</string>
     <string name="action_skip">تخطي هذه المرة</string>
@@ -100,7 +100,7 @@
 
     <string name="empty_title">لا شيء متبقٍ</string>
     <string name="empty_body">لا توجد مهام في قسم %1$s.</string>
-    <string name="swipe_up_hint">اسحب لأعلى أو اضغط «إنجاز»</string>
+    <string name="swipe_up_hint">اسحب لأعلى للإنجاز · ⋮ للمزيد</string>
     <string name="card_index">%1$d / %2$d</string>
     <string name="char_counter">%1$d / %2$d</string>
     <string name="number">%1$d</string>

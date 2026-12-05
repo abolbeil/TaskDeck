@@ -32,15 +32,31 @@ data class WidgetCard(
     val thumbName: String?,
 )
 
-/** Selection + (at most one) bounded RGB_565 hero image. */
-class WidgetModel(val selection: WidgetSelection, val hero: Bitmap?)
+/**
+ * Selection + bounded RGB_565 hero image. When [slides] has more than one entry the widget
+ * auto-plays through them (each slide is a complete card with its own index and actions).
+ */
+class WidgetModel(val selection: WidgetSelection, val hero: Bitmap?, val slides: List<WidgetModel> = emptyList())
 
 object WidgetSelector {
     fun tasksFor(tasks: List<TaskEntity>, bucket: TimeBucket, today: LocalDate): List<TaskEntity> =
         TimeBucketFilter.filter(tasks, bucket, today, WeekFields.of(Locale.getDefault())) { it.id }
 
-    fun select(tasks: List<TaskEntity>, bucket: TimeBucket, storedIndex: Int, today: LocalDate): WidgetSelection {
+    /**
+     * Up to [max] consecutive selections starting at the stored index (wrapping around), used as
+     * auto-play slides. Each one carries its real index so taps on a slide act on that card.
+     */
+    fun slides(tasks: List<TaskEntity>, bucket: TimeBucket, storedIndex: Int, today: LocalDate, max: Int): List<WidgetSelection> {
         val list = tasksFor(tasks, bucket, today)
+        if (list.size < 2) return emptyList()
+        val start = storedIndex.coerceIn(0, list.lastIndex)
+        return (0 until minOf(max, list.size)).map { offset -> selectFrom(list, bucket, (start + offset) % list.size, today) }
+    }
+
+    fun select(tasks: List<TaskEntity>, bucket: TimeBucket, storedIndex: Int, today: LocalDate): WidgetSelection =
+        selectFrom(tasksFor(tasks, bucket, today), bucket, storedIndex, today)
+
+    private fun selectFrom(list: List<TaskEntity>, bucket: TimeBucket, storedIndex: Int, today: LocalDate): WidgetSelection {
         val index = if (list.isEmpty()) 0 else storedIndex.coerceIn(0, list.lastIndex)
         val task = list.getOrNull(index)
         return WidgetSelection(

@@ -1,6 +1,18 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](https://semver.org/).
 
+## [1.4.0] — 2026-12-05
+### Added
+- **Next Week** section after This Week (follows your locale's first day of the week).
+- **Widget auto-play**: with several cards the widget moves to the next card every 3 seconds by
+  itself (animated by the home-screen launcher, no extra battery use; stops while the home screen
+  is hidden). Tapping ◀ ▶, ✓ or the section chip stops on that card; auto-play resumes after a
+  minute without taps. Turned off automatically when system animations are disabled.
+### Changed
+- Card actions moved into a **⋮ menu on a slanted corner tab** at the card's top-right, with
+  **Complete** first. The button row under the card is gone, so cards are larger.
+- **Graphite** is the default theme (other palettes and wallpaper colours under ⋮ → Theme).
+
 ## [1.3.0] — 2026-12-04
 ### Added
 - **Tomorrow** section next to Today (also in the widget's section cycle).
