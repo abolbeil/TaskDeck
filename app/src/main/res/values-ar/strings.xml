@@ -196,4 +196,6 @@
     <string name="palette_lavender">خزامى</string>
     <string name="palette_rose">وردي</string>
     <string name="palette_graphite">رمادي</string>
+    <string name="action_copy_note">نسخ الملاحظة</string>
+    <string name="note_copied">تم نسخ الملاحظة</string>
 </resources>

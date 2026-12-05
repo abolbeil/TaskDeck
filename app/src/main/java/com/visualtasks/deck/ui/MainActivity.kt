@@ -1,6 +1,9 @@
 package com.visualtasks.deck.ui
 
 import android.os.Bundle
+import android.os.Build
+import android.content.ClipboardManager
+import android.content.ClipData
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.SystemBarStyle
 import android.graphics.Color
@@ -240,6 +243,14 @@ private fun TaskDeckRoot(viewModel: TaskViewModel) {
                 onArchive = viewModel::archive,
                 onRestore = viewModel::restore,
                 onDelete = { viewModel.delete(it.id) },
+                onCopyNote = { card ->
+                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                    clipboard?.setPrimaryClip(ClipData.newPlainText(card.title, card.note))
+                    // Android 13+ shows its own "copied" confirmation.
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                        scope.launch { snackbarHostState.showSnackbar(context.getString(R.string.note_copied)) }
+                    }
+                },
             )
         }
         val deck: @Composable (Modifier) -> Unit = { m ->
