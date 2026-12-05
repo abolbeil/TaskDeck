@@ -151,9 +151,9 @@ Android Studio Profiler: **View ▸ Tool Windows ▸ Profiler**, attach to `com.
 6. Empty timeframe shows the empty state with no controls.
 7. Resize to 4×3 or larger with a photo task: the photo fills the whole widget, text stays readable.
 
-## 7. Publishing an update (GitHub Release → Obtainium)
+## 7. Publishing an update (GitHub Release)
 
-Users who track the repo in Obtainium get every GitHub Release automatically. Data is preserved
+Users install updates by downloading the new APK from GitHub Releases. Data is preserved
 as long as the update keeps the same `applicationId`, is signed with **the same keystore**, and has
 a **higher `versionCode`**. If the Room schema changes, add a migration (schemas are exported to
 `app/schemas/`).
@@ -184,4 +184,4 @@ git add -A && git commit -m "Release 1.1.0" && git push
 git tag v1.1.0 && git push origin v1.1.0
 ```
 
-Within a few hours (or on a manual refresh) Obtainium users see the update.
+The new APK is then available at `https://github.com/abolbeil/TaskDeck/releases/latest`.
