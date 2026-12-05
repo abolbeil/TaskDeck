@@ -98,6 +98,18 @@ Owner action: enable **Settings → Security → Private vulnerability reporting
 | Information security | ✅ | See §3 |
 | ISO/IEC 27701 certification | 🟡 | Organisation-level (requires an ISO/IEC 27001 ISMS first); not applicable to a solo-published app |
 
+## 5b. Android power & background-execution guidelines (Android vitals)
+
+| Guideline | Status | Evidence |
+|---|---|---|
+| Android vitals: excessive wake-ups / stuck partial wake locks | ✅ | No `AlarmManager`, no manual wake locks; 1 daily WorkManager job + 1 one-off job after widget taps |
+| Doze & App Standby | ✅ | Work runs through JobScheduler (WorkManager) and is deferred to maintenance windows; no exemption requested |
+| Battery Saver | ✅ | Widget auto-play pauses while Battery Saver is on |
+| Background execution limits (Android 8+) / FGS restrictions (Android 12+, 14+) | ✅ | No background services, no foreground services; `FOREGROUND_SERVICE` permission and WorkManager's foreground service removed |
+| Widget update policy | ✅ | `updatePeriodMillis = 0`; auto-play animated by the launcher's `ViewFlipper`, which stops when the screen is off, the device is locked or the home screen is hidden |
+| Least privilege | ✅ | Only `WAKE_LOCK` + `RECEIVE_BOOT_COMPLETED` (WorkManager); no network permissions at all |
+| Reduced motion | ✅ | Auto-play disabled when system animations are off |
+
 ## 6. Data formats & localisation
 
 | Standard | Status | Evidence |

@@ -1,6 +1,13 @@
 package com.visualtasks.deck.widget
 
 import android.content.Context
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.channels.awaitClose
+import androidx.core.content.ContextCompat
+import android.os.PowerManager
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.BroadcastReceiver
 import com.visualtasks.deck.data.ImageStorageManager
 import androidx.glance.appwidget.AndroidRemoteViews
 import android.widget.RemoteViews
@@ -78,7 +85,8 @@ import kotlinx.coroutines.flow.map
  *
  * Auto-play: with more than one card and no recent tap, the widget renders up to [MAX_SLIDES]
  * complete cards inside a ViewFlipper that the launcher advances every 3 seconds on its own
- * (zero app wake-ups; flipping stops while the home screen is not visible). Any tap pauses
+ * (zero app wake-ups; ViewFlipper stops while the screen is off, the device is locked or the
+ * home screen is covered). Auto-play is also off while Battery Saver is on. Any tap pauses
  * auto-play on the tapped card; [WidgetAutoPlayResumeWorker] resumes it after a minute.
  *
  * Data flow: Room (open tasks) + DataStore (this widget's section/index) are combined into a
@@ -116,12 +124,12 @@ class TaskCardWidget : GlanceAppWidget() {
         val repository = AppGraph.repository(context)
         val store = AppGraph.widgetStateStore(context)
         val images = AppGraph.imageStorage(context)
-        return combine(repository.activeTasks, store.observe(appWidgetId)) { tasks, state ->
+        return combine(repository.activeTasks, store.observe(appWidgetId), powerSaveMode(context)) { tasks, state, powerSave ->
             val today = repository.today()
             val selection = WidgetSelector.select(tasks, state.bucket, state.index, today)
             // Auto-play unless the user tapped the widget (paused) or turned animations off
             // in the system accessibility settings.
-            val slides = if (!state.paused && motionAllowed(context)) {
+            val slides = if (!state.paused && !powerSave && motionAllowed(context)) {
                 WidgetSelector.slides(tasks, state.bucket, state.index, today, MAX_SLIDES)
             } else {
                 emptyList()
@@ -153,6 +161,27 @@ class TaskCardWidget : GlanceAppWidget() {
         /** Slides per auto-play cycle and the total bitmap bytes they may use together. */
         const val MAX_SLIDES = 8
         private const val SLIDES_BITMAP_BUDGET = 720 * 1024
+
+        /**
+         * Battery Saver state, updated live while the widget session runs. Auto-play is switched
+         * off while Battery Saver is on.
+         */
+        private fun powerSaveMode(context: Context): Flow<Boolean> = callbackFlow {
+            val power = context.getSystemService(PowerManager::class.java)
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent) {
+                    trySend(power?.isPowerSaveMode == true)
+                }
+            }
+            trySend(power?.isPowerSaveMode == true)
+            ContextCompat.registerReceiver(
+                context.applicationContext,
+                receiver,
+                IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            awaitClose { context.applicationContext.unregisterReceiver(receiver) }
+        }.distinctUntilChanged()
 
         private fun motionAllowed(context: Context): Boolean =
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
