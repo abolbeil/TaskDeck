@@ -24,17 +24,17 @@ installed app.
 ## Features
 - Task cards with title, note, built-in icon or your own photo (Photo Picker), due date and repeat rule
   (once, daily, weekly, monthly, yearly, every N days).
-- Sections **Overdue** · **Today** (incl. overdue, badged) · **Tomorrow** · **This Week** · **This Month** · **Next Month** ·
+- Sections **Overdue** · **Today** (incl. overdue, badged) · **Tomorrow** · **This Week** · **Next Week** · **This Month** · **Next Month** ·
   **Later** (beyond next month) · **Archived**, each with a live count.
 - Overdue cards: complete, move to today, reschedule, skip one occurrence (repeating tasks) or archive.
   Archived cards can be restored or deleted.
 - Completed cards stay visible in the calendar, greyed out with a ✓.
 - Full-screen editor that can't be swiped away by accident and asks before discarding input.
-- Swipe between cards; tap **Complete** or swipe a card up; haptic tick + **Undo** snackbar.
+- Swipe between cards; swipe a card up or use its **⋮** corner menu (Complete, move to today, reschedule, skip, archive); haptic tick + **Undo** snackbar.
 - Recurring tasks log a completion and jump to the next date (Jan 31 → Feb 28/29 → Mar 31).
 - Calendar view to inspect any day, add tasks on it, or reschedule.
 - Widget: full-bleed photo, section chip, round ◀ ▶ buttons centred on the edges, `1 / 4` indicator,
-  round ✓ complete button. (Android widgets can't receive swipes, so navigation uses buttons.)
+  round ✓ complete button; auto-plays through the cards every 3 s and holds on a card when tapped.
 - **Backup**: menu ⋮ → *Export backup* / *Import backup* (ZIP you store anywhere; merge or replace).
 - English and **Arabic** (right-to-left), per-app language on Android 13+; TalkBack support.
 - Themes: system/light/dark, wallpaper colours or 6 palettes, pure-black mode; edge-to-edge, phone / foldable / tablet layouts.

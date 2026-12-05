@@ -144,6 +144,7 @@ class TimeBucketFilterTest {
         assertEquals(TimeBucket.TODAY, TimeBucket.fromStorageKey(null))
         assertEquals(TimeBucket.TOMORROW, TimeBucket.TODAY.nextForWidget())
         assertEquals(TimeBucket.THIS_WEEK, TimeBucket.TOMORROW.nextForWidget())
+        assertEquals(TimeBucket.NEXT_WEEK, TimeBucket.THIS_WEEK.nextForWidget())
         assertEquals(TimeBucket.LATER, TimeBucket.NEXT_MONTH.nextForWidget())
         assertEquals(TimeBucket.OVERDUE, TimeBucket.LATER.nextForWidget())
         assertEquals(TimeBucket.TODAY, TimeBucket.OVERDUE.nextForWidget())
@@ -192,6 +193,19 @@ class TimeBucketFilterTest {
         val today = d(2025, 12, 31)
         val tasks = listOf(T(1, today), T(2, d(2026, 1, 1)), T(3, d(2026, 1, 2)), T(4, d(2026, 1, 1), isCompleted = true))
         assertEquals(listOf(2L), ids(tasks, TimeBucket.TOMORROW, today))
+    }
+
+    @Test
+    fun nextWeek_followsLocaleWeek() {
+        val wed = d(2025, 3, 12) // Wednesday
+        val tasks = listOf(
+            T(1, d(2025, 3, 16)), // Sun: this week (ISO), next week (US)
+            T(2, d(2025, 3, 17)), // Mon: next week (ISO + US)
+            T(3, d(2025, 3, 23)), // Sun: last day of next ISO week; week after next in US
+            T(4, d(2025, 3, 24)), // beyond
+        )
+        assertEquals(listOf(2L, 3L), ids(tasks, TimeBucket.NEXT_WEEK, wed, iso))
+        assertEquals(listOf(1L, 2L), ids(tasks, TimeBucket.NEXT_WEEK, wed, us))
     }
 
     @Test

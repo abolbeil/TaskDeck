@@ -25,7 +25,8 @@ class WidgetStateStore(context: Context) {
 
     private val dataStore = context.applicationContext.taskDeckPrefs
 
-    data class WidgetState(val bucket: TimeBucket = TimeBucket.TODAY, val index: Int = 0)
+    /** [paused]: the user tapped the widget, so auto-play holds on the current card for a while. */
+    data class WidgetState(val bucket: TimeBucket = TimeBucket.TODAY, val index: Int = 0, val paused: Boolean = false)
 
     fun observe(appWidgetId: Int): Flow<WidgetState> =
         dataStore.data.map { readState(it, appWidgetId) }.distinctUntilChanged()
@@ -40,6 +41,7 @@ class WidgetStateStore(context: Context) {
             val updated = transform(readState(prefs, appWidgetId)).let { it.copy(index = it.index.coerceAtLeast(0)) }
             prefs[bucketKey(appWidgetId)] = updated.bucket.storageKey
             prefs[indexKey(appWidgetId)] = updated.index
+            prefs[pausedKey(appWidgetId)] = updated.paused
             result = updated
         }
         return result
@@ -50,6 +52,7 @@ class WidgetStateStore(context: Context) {
             appWidgetIds.forEach { id ->
                 prefs.remove(bucketKey(id))
                 prefs.remove(indexKey(id))
+                prefs.remove(pausedKey(id))
             }
         }
     }
@@ -86,11 +89,30 @@ class WidgetStateStore(context: Context) {
         }
     }
 
+    /** Resumes auto-play on every widget. Returns true if any widget was paused. */
+    suspend fun resumeAllAutoPlay(): Boolean {
+        var changed = false
+        dataStore.edit { prefs ->
+            prefs.asMap().keys
+                .filter { it.name.startsWith(PAUSED_PREFIX) }
+                .forEach { key ->
+                    @Suppress("UNCHECKED_CAST")
+                    val k = key as Preferences.Key<Boolean>
+                    if (prefs[k] == true) {
+                        prefs[k] = false
+                        changed = true
+                    }
+                }
+        }
+        return changed
+    }
+
     private fun readState(prefs: Preferences, appWidgetId: Int): WidgetState {
         if (!isValidId(appWidgetId)) return WidgetState()
         return WidgetState(
             bucket = TimeBucket.fromWidgetKey(prefs[bucketKey(appWidgetId)]),
             index = (prefs[indexKey(appWidgetId)] ?: 0).coerceAtLeast(0),
+            paused = prefs[pausedKey(appWidgetId)] ?: false,
         )
     }
 
@@ -102,6 +124,8 @@ class WidgetStateStore(context: Context) {
         private val THEME_PURE_BLACK = booleanPreferencesKey("theme_pure_black")
         private fun bucketKey(id: Int) = stringPreferencesKey("${WIDGET_PREFIX}bucket_$id")
         private fun indexKey(id: Int) = intPreferencesKey("${WIDGET_PREFIX}index_$id")
+        private const val PAUSED_PREFIX = "${WIDGET_PREFIX}paused_"
+        private fun pausedKey(id: Int) = booleanPreferencesKey("$PAUSED_PREFIX$id")
         fun isValidId(appWidgetId: Int) = appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && appWidgetId > 0
     }
 }

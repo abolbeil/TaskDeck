@@ -46,6 +46,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import com.visualtasks.deck.R
 import com.visualtasks.deck.data.AppGraph
 import com.visualtasks.deck.data.ImageStorageManager
@@ -65,6 +69,8 @@ fun TaskCardItem(
     onSwipeUpComplete: () -> Unit,
     modifier: Modifier = Modifier,
     swipeEnabled: Boolean = true,
+    /** Content of the slanted corner tab at the card's top-end corner (e.g. a ⋮ menu). */
+    cornerAction: (@Composable () -> Unit)? = null,
 ) {
     val density = LocalDensity.current
     val thresholdPx = with(density) { 120.dp.toPx() }
@@ -114,6 +120,7 @@ fun TaskCardItem(
                 )
             },
     ) {
+      Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
             TaskVisual(
                 imageName = card.imageName,
@@ -153,6 +160,45 @@ fun TaskCardItem(
                 }
             }
         }
+        if (cornerAction != null) {
+            CornerTab(Modifier.align(Alignment.TopEnd)) { cornerAction() }
+        }
+      }
+    }
+}
+
+/**
+ * Slanted tab in the card's top-end corner: the start edge is cut at an angle, so the action
+ * reads as a deliberate "flag" on top of the photo rather than a floating icon. Mirrors in RTL.
+ */
+private val CornerTabShape = GenericShape { size, layoutDirection ->
+    val cut = size.height * 0.55f
+    if (layoutDirection == LayoutDirection.Ltr) {
+        moveTo(0f, 0f)
+        lineTo(size.width, 0f)
+        lineTo(size.width, size.height)
+        lineTo(cut, size.height)
+    } else {
+        moveTo(0f, 0f)
+        lineTo(size.width, 0f)
+        lineTo(size.width - cut, size.height)
+        lineTo(0f, size.height)
+    }
+    close()
+}
+
+@Composable
+private fun CornerTab(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        shape = CornerTabShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .width(84.dp)
+            .height(56.dp),
+    ) {
+        Box(contentAlignment = Alignment.CenterEnd, modifier = Modifier.padding(end = 4.dp)) { content() }
     }
 }
 
@@ -258,6 +304,7 @@ fun bucketLabel(bucket: TimeBucket): String = stringResource(
         TimeBucket.TODAY -> R.string.bucket_today
         TimeBucket.TOMORROW -> R.string.bucket_tomorrow
         TimeBucket.THIS_WEEK -> R.string.bucket_week
+        TimeBucket.NEXT_WEEK -> R.string.bucket_next_week
         TimeBucket.THIS_MONTH -> R.string.bucket_month
         TimeBucket.NEXT_MONTH -> R.string.bucket_next_month
     },
