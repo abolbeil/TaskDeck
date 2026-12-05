@@ -142,6 +142,21 @@ Android Studio Profiler: **View ▸ Tool Windows ▸ Profiler**, attach to `com.
   "date, today, N tasks due, N done".
 - **Widget 2×2:** the ✓ and ▶ buttons are easy to hit; ▶ wraps to the first card.
 
+## 5c. Power checks (Doze, Battery Saver, wake-ups)
+
+```bash
+# Battery Saver on -> widget stops auto-playing (shows one card); off -> resumes
+adb shell settings put global low_power 1
+adb shell settings put global low_power 0
+
+# Force Doze, then confirm no TaskDeck alarms/wake locks and only WorkManager jobs
+adb shell dumpsys deviceidle force-idle
+adb shell dumpsys alarm | grep -c com.visualtasks.deck      # expect 0
+adb shell dumpsys power | grep -i com.visualtasks.deck       # expect no held wake locks
+adb shell dumpsys jobscheduler | grep -A3 com.visualtasks.deck
+adb shell dumpsys deviceidle unforce
+```
+
 ## 6. Manual widget checklist
 1. Long-press home screen ▸ Widgets ▸ TaskDeck ▸ add; resize small/wide/large.
 2. Tap the section chip — cycles Today → Week → Month → Next Month → Later → Overdue.

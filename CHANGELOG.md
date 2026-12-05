@@ -1,6 +1,13 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](https://semver.org/).
 
+## [1.4.2] — 2026-12-05
+### Changed
+- Widget auto-play pauses automatically while **Battery Saver** is on.
+- Fewer permissions: the unused network-state and foreground-service permissions (added by the
+  WorkManager library) are removed. TaskDeck now holds only WAKE_LOCK and RECEIVE_BOOT_COMPLETED.
+- Documented compliance with Android's power guidelines (Doze, App Standby, Android vitals).
+
 ## [1.4.1] — 2026-12-05
 ### Added
 - Small **copy** icon next to a card's note: copies the note (e.g. an account or phone number)

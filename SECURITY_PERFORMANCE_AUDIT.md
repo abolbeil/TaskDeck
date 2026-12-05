@@ -1,6 +1,6 @@
 # TaskDeck — Security & Performance Audit
 
-Build audited: `1.4.0` (versionCode 5), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
+Build audited: `1.4.2` (versionCode 7), `compileSdk 36 / targetSdk 36 / minSdk 26`, R8 release.
 Method: source review + inspection of the **merged release manifest** and the **signed release APK**
 (`aapt2 dump`, `apksigner verify`), lint (`lintRelease`: 0 errors, 0 warnings), JVM unit tests (47/47 pass), CI on every push (`.github/workflows/ci.yml`).
 
@@ -13,7 +13,7 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 | 1.1 | No `INTERNET` permission | ✅ | `aapt2 dump permissions` lists no INTERNET; manifest also declares `<uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>` so no dependency can merge it in |
 | 1.2 | No cleartext traffic | ✅ | `usesCleartextTraffic=false` |
 | 1.3 | No analytics / crash reporting / telemetry SDKs | 🔎 | Dependencies limited to AndroidX, Compose, Glance, Room, WorkManager, DataStore, ExifInterface, coroutines |
-| 1.4 | Remaining permissions | ⚠️ | `WAKE_LOCK`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE`, `ACCESS_NETWORK_STATE` are merged from **WorkManager** for its internal JobScheduler plumbing. None grants network access; the app never requests a network constraint |
+| 1.4 | Remaining permissions | ✅ | Only `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED` (WorkManager: run the daily job; re-register it after reboot). `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE` and WorkManager's `SystemForegroundService` are stripped with `tools:node="remove"` (no network constraints or foreground work are used) |
 
 ## 2. Manifest & IPC hardening
 
@@ -91,6 +91,8 @@ Legend: ✅ verified in build output · 🔎 verified by code review · ⚠️ k
 | 8.3 | Single periodic job | 🔎 | `DailyRolloverWorker`: `enqueueUniquePeriodicWork(KEEP)`, 24 h period, 1 h flex, `requiresBatteryNotLow`; first run just after midnight |
 | 8.4 | Widget `updatePeriodMillis = 0` | ✅ | `task_card_widget_info.xml` — the widget never schedules its own wake-ups |
 | 8.4b | Widget auto-play without wake-ups | 🔎 | Slides are flipped by a `ViewFlipper` inside the launcher (`autoStart`, 3 s); the app is not woken per slide and flipping stops while the widget is off-screen. A tap pauses it; one `OneTimeWorkRequest` (unique, REPLACE) resumes after 60 s. Up to 8 slides share a 720 KB bitmap budget (RGB_565) to stay under the binder limit |
+| 8.4c | Battery Saver respected | 🔎 | Widget auto-play is off while Battery Saver is on (`PowerManager.isPowerSaveMode`, live via `ACTION_POWER_SAVE_MODE_CHANGED` while the widget session runs) |
+| 8.4d | Doze / App Standby compatible | 🔎 | All background work is WorkManager (JobScheduler), which defers to maintenance windows; no alarms, no `setExactAndAllowWhileIdle`, no `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, no foreground services |
 | 8.5 | Debounced widget refresh | 🔎 | `WidgetRefresher`: conflated channel + 400 ms debounce + single consumer + mutex → one `updateAll()` per burst, never overlapping |
 | 8.6 | No continuous animations | 🔎 | Only gesture-driven springs; no `infiniteRepeatable`; collectors use `collectAsStateWithLifecycle` / `WhileSubscribed(5 s)` so work stops when backgrounded |
 | 8.7 | Midnight rollover in-app | 🔎 | One suspended `delay()` until midnight + refresh on `onResume` — no polling |

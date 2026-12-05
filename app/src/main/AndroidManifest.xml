@@ -11,6 +11,19 @@
         android:name="android.permission.INTERNET"
         tools:node="remove" />
 
+    <!--
+      Least privilege: WorkManager declares these for features TaskDeck never uses
+      (network constraints and foreground/expedited work), so they are stripped.
+      WAKE_LOCK and RECEIVE_BOOT_COMPLETED stay: WorkManager needs them to run and to
+      re-register the daily job after a reboot.
+    -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.FOREGROUND_SERVICE"
+        tools:node="remove" />
+
     <application
         android:name=".TaskDeckApp"
         android:allowBackup="false"
@@ -61,6 +74,10 @@
             android:exported="false"
             tools:node="merge"
             tools:replace="android:exported" />
+        <!-- Never used: TaskDeck schedules no foreground / expedited work. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:node="remove" />
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             android:exported="false"
