@@ -82,6 +82,7 @@ class DeckActions(
     val onArchive: (TaskCardModel) -> Unit,
     val onRestore: (TaskCardModel) -> Unit,
     val onDelete: (TaskCardModel) -> Unit,
+    val onCopyNote: (TaskCardModel) -> Unit,
 )
 
 /** Section tabs + swipeable card deck + per-section actions. */
@@ -189,6 +190,7 @@ private fun CardDeck(
                         actions.onComplete(card)
                     },
                     swipeEnabled = !archivedSection,
+                    onCopyNote = { actions.onCopyNote(card) },
                     cornerAction = {
                         CardMenu(
                             card = card,

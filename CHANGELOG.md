@@ -1,6 +1,11 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/), versions: [SemVer](https://semver.org/).
 
+## [1.4.1] — 2026-12-05
+### Added
+- Small **copy** icon next to a card's note: copies the note (e.g. an account or phone number)
+  to the clipboard.
+
 ## [1.4.0] — 2026-12-05
 ### Added
 - **Next Week** section after This Week (follows your locale's first day of the week).

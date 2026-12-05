@@ -50,6 +50,8 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import com.visualtasks.deck.R
 import com.visualtasks.deck.data.AppGraph
 import com.visualtasks.deck.data.ImageStorageManager
@@ -69,6 +71,8 @@ fun TaskCardItem(
     onSwipeUpComplete: () -> Unit,
     modifier: Modifier = Modifier,
     swipeEnabled: Boolean = true,
+    /** Copies the note to the clipboard; shows a small copy icon next to the note when set. */
+    onCopyNote: (() -> Unit)? = null,
     /** Content of the slanted corner tab at the card's top-end corner (e.g. a ⋮ menu). */
     cornerAction: (@Composable () -> Unit)? = null,
 ) {
@@ -140,14 +144,32 @@ fun TaskCardItem(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (card.note.isNotEmpty()) {
-                    Text(
-                        text = card.note,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
+                        verticalAlignment = Alignment.Top,
                         modifier = Modifier.padding(top = 4.dp),
-                    )
+                    ) {
+                        Text(
+                            text = card.note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(top = 2.dp),
+                        )
+                        if (onCopyNote != null) {
+                            // Small visible icon, full 48dp touch target.
+                            IconButton(onClick = onCopyNote, modifier = Modifier.size(36.dp)) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_copy),
+                                    contentDescription = stringResource(R.string.action_copy_note),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
                 }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

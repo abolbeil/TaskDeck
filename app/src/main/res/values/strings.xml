@@ -177,4 +177,6 @@
     <string name="palette_lavender">Lavender</string>
     <string name="palette_rose">Rose</string>
     <string name="palette_graphite">Graphite</string>
+    <string name="action_copy_note">Copy note</string>
+    <string name="note_copied">Note copied</string>
 </resources>
